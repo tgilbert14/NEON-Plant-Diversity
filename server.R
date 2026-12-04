@@ -615,13 +615,17 @@ server <- function(input, output, session) {
       dplyr::arrange(dplyr::desc(.data$cover)) %>% head(20)
     agg$scientificName <- factor(agg$scientificName, levels = rev(agg$scientificName))
     cols <- NATIVITY_COLS[agg$nativity]
+    # axis names drop the authorities so they fit a phone; hover keeps the full name
     plot_ly(agg, x = ~cover, y = ~scientificName, type = "bar", orientation = "h",
       marker = list(color = unname(cols)),
       hovertemplate = paste0("%{y}<br>", agg$nativity, " · %{x:.1f} mean relative cover per supported plot<extra></extra>")) %>%
       plotly_theme(legend = FALSE) %>%
       plotly::layout(showlegend = FALSE,
-        xaxis = list(title = sprintf("Mean relative cover per supported plot · 1 m² bout %s", ev_year("cover"))),
-        yaxis = list(title = ""), margin = list(l = 200))
+        xaxis = list(title = sprintf("Mean relative cover<br>per supported plot<br>1 m² bout %s", ev_year("cover"))),
+        yaxis = list(title = "", categoryorder = "array", categoryarray = levels(agg$scientificName),
+                     tickvals = levels(agg$scientificName),
+                     ticktext = short_taxon_label(levels(agg$scientificName))),
+        margin = list(l = 150, b = 80))
   })
   output$overviewInsight <- renderUI({
     req(rv$occ)
@@ -673,7 +677,8 @@ server <- function(input, output, session) {
     if (!"layer" %in% names(g)) g$layer <- ifelse(g$otherVariables == "overstory", "canopy", "ground")
     g <- g[order(g$layer == "canopy", -g$mean_cover), , drop = FALSE]
     g <- head(g, 11)
-    g$lab <- ifelse(g$layer == "canopy", paste0(g$otherVariables, " (canopy layer)"), as.character(g$otherVariables))
+    g$lab <- ifelse(g$layer == "canopy", paste0(humanize_code(g$otherVariables), " (canopy layer)"),
+                    humanize_code(g$otherVariables))
     g$lab <- factor(g$lab, levels = rev(g$lab))
     n_units <- if ("n_units" %in% names(g)) suppressWarnings(max(g$n_units, na.rm = TRUE)) else NA
     g$pq <- if ("pct_quadrats_recorded" %in% names(g)) g$pct_quadrats_recorded else NA_real_
@@ -688,9 +693,9 @@ server <- function(input, output, session) {
       text = ~hover, hovertemplate = "%{text}<extra></extra>", textposition = "none") %>%
       plotly_theme(legend = FALSE) %>%
       plotly::layout(showlegend = FALSE,
-        xaxis = list(title = sprintf("Mean 1 m² cover (%%) · 1 m² bout %s%s", ev_year("cover"),
+        xaxis = list(title = sprintf("Mean 1 m² cover (%%)<br>1 m² bout %s%s", ev_year("cover"),
           if (is.finite(n_units)) sprintf(" · %d sampled 1 m² units", as.integer(n_units)) else "")),
-        yaxis = list(title = ""), margin = list(l = 170))
+        yaxis = list(title = ""), margin = list(l = 170, b = 64))
   })
 
   # ---- DIVERSITY ----------------------------------------------------------

@@ -49,6 +49,36 @@ sentence_case <- function(x) {
   paste0(toupper(substr(x, 1L, 1L)), substring(x, 2L))
 }
 
+# Axis label for a NEON scientificName: genus, epithet and any infraspecific
+# rank, without the authorities, so a bar chart's names fit a phone. Hover text
+# and tables keep the full name. Labels that collide fall back to the full name.
+# short_taxon_label("Celtis ehrenbergiana (Klotzsch) Liebm.") -> "Celtis ehrenbergiana"
+short_taxon_label <- function(x) {
+  x <- as.character(x)
+  out <- vapply(strsplit(trimws(ifelse(is.na(x), "", x)), "\\s+"), function(w) {
+    w <- w[nzchar(w)]
+    if (!length(w)) return(NA_character_)
+    base <- paste(utils::head(w, 2L), collapse = " ")
+    k <- match(TRUE, w %in% c("var.", "ssp.", "subsp.", "f."))
+    if (!is.na(k) && k > 2L && k < length(w)) base <- paste(base, w[k], w[k + 1L])
+    base
+  }, character(1))
+  dup <- !is.na(out) & (duplicated(out) | duplicated(out, fromLast = TRUE))
+  out[dup] <- x[dup]
+  out[is.na(x)] <- NA_character_
+  out
+}
+
+# NEON ground-cover codes are camelCase field values; spell them as words for
+# chart labels. humanize_code("biocrustLightCyanobacteria") ->
+# "biocrust light cyanobacteria"
+humanize_code <- function(x) {
+  x <- as.character(x)
+  out <- tolower(gsub("([a-z])([A-Z])", "\\1 \\2", x))
+  out[is.na(x)] <- NA_character_
+  out
+}
+
 # Short source receipt for the hero band. The visible text carries the record
 # span, release, query cutoff and the last six characters of the receipt ID; the
 # full ID rides in the title attribute (and in the PDF and provenance export).

@@ -74,4 +74,20 @@ check(identical(sentence_case("no clear pattern"), "No clear pattern"), "sentenc
 nt <- as.character(neon_notices_html(data.frame(id = "110012", date = "2026-01-28", text = "Suspended sampling.")))
 check(grepl("2026-01-28:</span>", nt, fixed = TRUE), "neon_notices_html: colon is not attached to the date")
 
+# 10. short taxon labels drop authorities, keep infraspecific ranks, never collide
+st <- short_taxon_label(c("Celtis ehrenbergiana (Klotzsch) Liebm.",
+                          "Bouteloua curtipendula (Michx.) Torr. var. caespitosa Gould & Kapadia",
+                          "Poaceae", NA,
+                          "Aristida purpurea Nutt.", "Aristida purpurea Nutt. var. longiseta (Steud.) Vasey",
+                          "Aristida purpurea Torr."))
+check(identical(st[1:4], c("Celtis ehrenbergiana", "Bouteloua curtipendula var. caespitosa", "Poaceae", NA)),
+      "short_taxon_label: got '%s'", paste(st[1:4], collapse = "' / '"))
+check(identical(st[6], "Aristida purpurea var. longiseta") && identical(st[c(5, 7)], c("Aristida purpurea Nutt.", "Aristida purpurea Torr.")),
+      "short_taxon_label: colliding labels did not fall back to full names")
+
+# 11. ground-cover codes read as words
+check(identical(humanize_code(c("biocrustLightCyanobacteria", "litter", NA)),
+                c("biocrust light cyanobacteria", "litter", NA)),
+      "humanize_code: got '%s'", paste(humanize_code(c("biocrustLightCyanobacteria", "litter", NA)), collapse = "' / '"))
+
 cat("ui-contract fixtures: PASS\n")
