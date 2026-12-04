@@ -261,6 +261,47 @@ document.addEventListener("DOMContentLoaded", function () {
   }
 });
 
+// Bootstrap 5.3 opens a tab's parent dropdown whenever that tab is shown, also
+// from code (a hero tile, a plot pick, a map dot), and the open menu then sits
+// over the content it switched to. Close it; keyboard focus inside the menu
+// returns to its toggle.
+document.addEventListener("shown.bs.tab", function (event) {
+  var nav = event.target && event.target.closest ? event.target.closest(".nav") : null;
+  if (!nav) return;
+  nav.querySelectorAll(".dropdown-menu.show").forEach(function (menu) {
+    var holder = menu.closest(".dropdown");
+    var toggle = holder ? holder.querySelector(".dropdown-toggle") : null;
+    var hadFocus = menu.contains(document.activeElement);
+    try {
+      if (toggle && window.bootstrap && bootstrap.Dropdown) bootstrap.Dropdown.getOrCreateInstance(toggle).hide();
+    } catch (e) {}
+    menu.classList.remove("show");
+    if (toggle) {
+      toggle.classList.remove("show");
+      toggle.setAttribute("aria-expanded", "false");
+      if (hadFocus) { try { toggle.focus({ preventScroll: true }); } catch (e) {} }
+    }
+  });
+});
+
+// A hero tile switches the tab below it. On a phone that tab is a screen or
+// more down, so the tab strip comes into view with the switch.
+function smtShowTabs() {
+  var wrap = document.getElementById("mainTabsWrap");
+  if (!wrap) return;
+  var top = wrap.getBoundingClientRect().top;
+  if (top < 0 || top > window.innerHeight * 0.5) {
+    try { wrap.scrollIntoView({ behavior: "auto", block: "start" }); } catch (e) {}
+  }
+}
+document.addEventListener("click", function (event) {
+  if (event.target.closest && event.target.closest(".hero-stat.hero-clickable")) smtShowTabs();
+});
+document.addEventListener("keydown", function (event) {
+  if (event.key !== "Enter" && event.key !== " ") return;
+  if (event.target.closest && event.target.closest(".hero-stat.hero-clickable")) smtShowTabs();
+});
+
 // Re-fit any Leaflet map the moment its tab becomes visible (hidden-init blank fix).
 document.addEventListener("shown.bs.tab", function () {
   setTimeout(function () {
