@@ -756,6 +756,22 @@ jobs:
             echo "::error title=Published branch identity mismatch::review branch does not resolve to the validated candidate commit"
             exit 1
           fi
+          # The review branch is one fixed slot: say so when this push replaced a
+          # candidate nobody merged (same check as the Small Mammal publisher).
+          replaced=""
+          if [ -n "$remote_head" ]; then
+            if git cat-file -e "${remote_head}^{commit}" 2>/dev/null; then
+              if ! git merge-base --is-ancestor "$remote_head" origin/master; then
+                replaced="$branch moved from ${remote_head} (not merged to master) to ${published_commit}"
+              fi
+            else
+              replaced="$branch moved from ${remote_head} (object not fetched; could not confirm it was merged) to ${published_commit}"
+            fi
+          fi
+          if [ -n "$replaced" ]; then
+            echo "::warning title=Replaced a waiting candidate::${replaced}."
+            echo "Replaced a waiting candidate: ${replaced}." >> "$GITHUB_STEP_SUMMARY"
+          fi
 
           body="Validated candidate from ${GITHUB_SERVER_URL}/${GITHUB_REPOSITORY}/actions/runs/${GITHUB_RUN_ID}. Receipt: ${receipt}. This PR is intentionally draft. Before it can pass CI or be marked ready, a human must recompute/review the empirical cover facts and update the Plant source receipt, science/current-status docs, Driver handoff, suite learning, expert/data verdicts, build handoff, social card, Open Graph image, and cover receipt. Merging the completed review PR is the explicit production/deployment decision."
           pr_count=$(gh pr list --head "$branch" --base master --state open \
