@@ -724,6 +724,10 @@ design_break_shapes <- function(years, dark = FALSE) {
   col <- if (dark) "rgba(214,226,214,0.6)" else "rgba(70,80,70,0.55)"
   txt <- if (dark) "#cfd8cf" else "#4a554a"
   x <- b$year - 0.5
+  # Breaks a year or two apart (2018, 2019) printed their labels over each
+  # other; a label whose neighbour sits on the lower row moves up one row.
+  row <- integer(length(x))
+  for (i in seq_along(x)[-1]) if (x[i] - x[i - 1] < 4 && row[i - 1] == 0L) row[i] <- 1L
   list(
     shapes = lapply(x, function(v) list(
       type = "line", xref = "x", yref = "paper", x0 = v, x1 = v, y0 = 0, y1 = 1,
@@ -731,7 +735,7 @@ design_break_shapes <- function(years, dark = FALSE) {
     annotations = lapply(seq_along(x), function(i) list(
       x = x[i], y = 1, xref = "x", yref = "paper", text = b$label[i],
       showarrow = FALSE, xanchor = "left", yanchor = "bottom", textangle = 0,
-      font = list(size = 9, color = txt))))
+      yshift = 13 * row[i], font = list(size = 9, color = txt))))
 }
 
 # Segment key for drawing a trend as separate pre-/post-2019 traces.

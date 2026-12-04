@@ -1186,20 +1186,26 @@ server <- function(input, output, session) {
     r$lab <- ifelse(r$lag == 0, "same yr", sprintf("%d-yr lead", r$lag))
     r$ccol <- mapply(ec_corr_color, r$layer, r$r, MoreArgs = list(dark = is_dark()))
     n_drv <- nrow(r)
+    # Each bar's "r · lag · n" label sits on the empty side of zero: placed on
+    # the bar, a short bar pushed it out over the axis names ("ie yr · n=6").
+    bar_labels <- lapply(seq_len(n_drv), function(i) list(
+      x = if (r$r[i] < 0) 0.03 else -0.03, y = r$label[i], xref = "x", yref = "y",
+      xanchor = if (r$r[i] < 0) "left" else "right", showarrow = FALSE,
+      text = sprintf("r %+.2f \U00B7 %s \U00B7 n=%d", r$r[i], r$lab[i], r$n[i]),
+      font = list(size = 11, color = if (is_dark()) "#d6e2d6" else "#33413a")))
     plot_ly(r, x = ~r, y = ~factor(label, levels = label), type = "bar", orientation = "h",
-      marker = list(color = ~ccol),
-      text = ~sprintf("r %+.2f \U00B7 %s \U00B7 n=%d", r, lab, n), textposition = "auto",
+      marker = list(color = ~ccol), textposition = "none",
       hovertemplate = ~paste0("<b>", label, "</b><br>r %{x:+.2f} at ", lab, " \U00B7 n=", n, "<extra></extra>")) %>%
       plotly_theme(legend = FALSE) %>%
       plotly::layout(
         xaxis = list(title = "Spearman r with the plant signal · left of 0 = inverse",
                      range = c(-1, 1), zeroline = TRUE, zerolinecolor = "rgba(31,42,48,0.30)"),
         yaxis = list(title = ""), margin = list(b = 72),
-        annotations = list(list(
+        annotations = c(bar_labels, list(list(
           text = sprintf("largest of %d context series%s \U00D7 3 lags \U00B7 sorted by |r| \U00B7 descriptive, not independent evidence",
                          n_drv, if (n_drv == 1) "" else "s"),
           x = 0, y = -0.30, xref = "paper", yref = "paper", xanchor = "left", yanchor = "top",
-          showarrow = FALSE, font = list(color = if (is_dark()) "#9fb0c4" else "#8a97a8", size = 10))))
+          showarrow = FALSE, font = list(color = if (is_dark()) "#9fb0c4" else "#8a97a8", size = 10)))))
   })
 
   output$envTrend <- renderPlotly({

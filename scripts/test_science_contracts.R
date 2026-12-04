@@ -502,6 +502,8 @@ assert(length(dbs$shapes) == 2L && length(dbs$annotations) == 2L &&
        length(design_break_shapes(2020:2024)$shapes) == 0L &&
        length(design_break_shapes(2020:2025)$shapes) == 1L,
        "design breaks are not limited to [min(years), max(years) + 1]")
+assert(identical(vapply(dbs$annotations, function(a) a$yshift, numeric(1)), c(0, 13)),
+       "adjacent design-break labels (2018, 2019) must sit on separate rows")
 
 # (i) Environment verdicts need p < 0.10 and at least six matched years.
 assert(identical(env_verdict(0.9, 0.2, 5)$word, "no clear pattern") &&
