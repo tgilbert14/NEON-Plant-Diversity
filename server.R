@@ -572,7 +572,8 @@ server <- function(input, output, session) {
             if (!is.null(sub)) div(class = "hs-sub", sub),
             if (!is.null(sub2)) div(class = "hs-sub", sub2)))
     }
-    div(class = "hero-band",
+    # data-site lets app.js scroll to this hero only once it is the loaded site's
+    div(class = "hero-band", `data-site` = rv$site %||% "site",
       div(class = "hero-title", bs_icon("broadcast"), tags$b(rv$label),
         tags$span(class = "hero-receipt", bs_icon("database-check"), " ",
           if (identical(rv$source_provenance_class, "legacy-partial"))

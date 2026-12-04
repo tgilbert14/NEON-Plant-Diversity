@@ -35,8 +35,9 @@ function runCounters() {
   document.querySelectorAll(".count-up").forEach(animateCount);
 }
 
-// Re-run whenever Shiny injects fresh stat cards.
-const heroObserver = new MutationObserver(() => runCounters());
+// Re-run whenever Shiny injects fresh stat cards, and finish a pending reveal
+// once the loaded site's hero exists (PD-21).
+const heroObserver = new MutationObserver(() => { runCounters(); smtTryReveal(); });
 document.addEventListener("DOMContentLoaded", function () {
   const host = document.body;
   heroObserver.observe(host, { childList: true, subtree: true });
@@ -73,9 +74,15 @@ function smtLoadStart(label) {
   ov.setAttribute("aria-busy", "true");
   // Bring the hero into view once, when this load finishes (PD-21).
   window.__smtPendingReveal = true;
+  window.__smtRevealSite = "";
   var status = document.getElementById("appStatus");
   if (status) status.textContent = "Loading site…";
-  if (navigator.vibrate) { try { navigator.vibrate(12); } catch (e) {} }  // tactile "got it"
+  // tactile "got it"; Chrome blocks (and logs) vibrate before the first tap,
+  // which is the ?site= deep-link path
+  var activation = navigator.userActivation;
+  if (navigator.vibrate && (!activation || activation.hasBeenActive)) {
+    try { navigator.vibrate(12); } catch (e) {}
+  }
   clearTimeout(smtSafetyTimer);
   smtSafetyTimer = setTimeout(function () {
     var lateNote = document.querySelector(".load-note");
@@ -95,21 +102,36 @@ function smtLoadDone(message) {
     status.dataset.appReady = "true";
     status.dataset.siteReady = site ? "true" : "false";
   }
-  if (!site) return;
+  if (!site) { window.__smtPendingReveal = false; return; }
   // Keep the address on the loaded site so a refresh or a shared link reopens
   // it (PD-32). replaceState only: Back keeps its ordinary meaning.
   smtSetSiteParam(site);
-  // animateCount calls this once per hero counter, so the scroll and focus run
-  // once per load, gated by the flag smtLoadStart raised (PD-21). behavior
-  // 'auto' because smooth scrollIntoView no-ops inside bslib fill containers.
   if (window.__smtPendingReveal) {
-    window.__smtPendingReveal = false;
-    var target = document.getElementById("main-content") || document.querySelector(".hero-band");
-    if (target) {
-      try { target.scrollIntoView({ behavior: "auto", block: "start" }); } catch (e) { target.scrollIntoView(); }
-      try { target.focus({ preventScroll: true }); } catch (e) {}
-    }
+    window.__smtRevealSite = site;
+    smtTryReveal();
   }
+}
+
+// The loadDone message reaches the browser before the hero output does. A
+// scroll made then lands on the tab strip, and the hero renders above the fold
+// (scroll anchoring keeps the tabs in place). So the scroll and focus wait for
+// the hero band of the site that loaded, whichever path sees it first:
+// loadDone, the hero's count-up, or the DOM observer; they run once per load,
+// gated by the flag smtLoadStart raised (PD-21). behavior 'auto' because smooth
+// scrollIntoView no-ops inside bslib fill containers.
+function smtTryReveal() {
+  var site = window.__smtRevealSite;
+  if (!window.__smtPendingReveal || !site || !/^[A-Za-z0-9]{4}$/.test(site)) return;
+  var hero = document.querySelector('#main-content .hero-band[data-site="' + site + '"]');
+  if (!hero) return;
+  window.__smtPendingReveal = false;
+  var target = document.getElementById("main-content") || hero;
+  try { target.scrollIntoView({ behavior: "auto", block: "start" }); } catch (e) { target.scrollIntoView(); }
+  // Focus moves for keyboard and screen-reader users; the outline that marks a
+  // skip-link landing stays off for this automatic move (styles.css).
+  target.classList.add("smt-revealed");
+  target.addEventListener("blur", function () { target.classList.remove("smt-revealed"); }, { once: true });
+  try { target.focus({ preventScroll: true }); } catch (e) {}
 }
 
 // ?site=<code> mirrors the loaded site; null removes it (change site).

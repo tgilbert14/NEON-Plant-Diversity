@@ -92,6 +92,8 @@ body {
 }
 .skip-link:focus { transform: translateY(0); }
 #main-content:focus { outline: 3px solid #d6a31c; outline-offset: -3px; }
+/* a site load moves focus here too; no frame around the whole explorer then */
+#main-content.smt-revealed:focus { outline: none; }
 :where(a, button, input, select, summary, [tabindex="0"]):focus-visible {
   outline: 3px solid #d6a31c !important; outline-offset: 3px !important;
   box-shadow: 0 0 0 5px rgba(214,163,28,.22) !important;
