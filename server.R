@@ -662,7 +662,9 @@ server <- function(input, output, session) {
     if (!is.null(wl) && nrow(wl)) pts <- c(pts, sprintf("The introduced plant with the highest relative 1 m² cover in the %s bout is <b><i>%s</i></b>, recorded in 1 m² quadrats in <b>%d</b> of %d plots with a 1 m² record.",
       ev_year("cover"), htmltools::htmlEscape(wl$scientificName[1]), wl$n_plots[1], n_q_plots))
     if (is.finite(ur)) pts <- c(pts, sprintf("Native status is unknown for %.0f%% of species in the %s full-grain survey; read the native/invasive numbers with that in mind.", ur, ev_year("grain")))
-    div(class = "insight-list", lapply(pts, function(t) div(class = "il-item", bs_icon("dot"), HTML(t))))
+    # one span per item: bare text and <b> runs in a flex row each become a
+    # column of their own
+    div(class = "insight-list", lapply(pts, function(t) div(class = "il-item", bs_icon("dot"), tags$span(HTML(t)))))
   })
   # Ground cover (PD-15): restricted to the cover event, mean over the event's
   # sampled 1 m² units. Overstory is a canopy layer, drawn apart from the ground
@@ -1133,7 +1135,7 @@ server <- function(input, output, session) {
         tags$span(class = "ec-meta-dot"),
         tags$span(class = "ec-meta", bs_icon("shuffle"), HTML(sprintf("permutation <b>p = %.2f</b>", pm$p))),
         tags$span(class = paste("ec-meta ec-dir", if (pos) "ec-sgn-pos" else "ec-sgn-neg"),
-          HTML(sprintf("higher %s appears with <b>%s</b> %s", tolower(pk$label), if (pos) "higher" else "lower", tolower(metricLab))))))
+          tags$span(HTML(sprintf("higher %s appears with <b>%s</b> %s", tolower(pk$label), if (pos) "higher" else "lower", tolower(metricLab)))))))
   })
 
   output$envCaveat <- renderUI({
@@ -1785,8 +1787,8 @@ server <- function(input, output, session) {
         bs_icon("box-arrow-up-right"), " view on EDIT (USDA Ecological Site)") else NULL
     div(class = "evo-header",
       bs_icon("geo-fill"),
-      HTML(sprintf(" Reference community: <b>%s</b> &nbsp;<code>%s</code> &nbsp;·&nbsp; MLRA&nbsp;%s &nbsp;",
-        htmltools::htmlEscape(e$ecosite_name %||% "n/a"), e$ecoclassid, e$mlra)),
+      tags$span(HTML(sprintf("Reference community: <b>%s</b> &nbsp;<code>%s</code> &nbsp;·&nbsp; MLRA&nbsp;%s",
+        htmltools::htmlEscape(e$ecosite_name %||% "n/a"), e$ecoclassid, e$mlra))),
       badge, cite)
   })
 
@@ -1826,11 +1828,11 @@ server <- function(input, output, session) {
         box(if (is.finite(resolved)) sprintf("%.0f%%", resolved) else "n/a",
             "identified to species", "amber", "the rest are genus / family only")),
       div(class = "evo-matchnote", bs_icon("info-circle"),
-        HTML(sprintf(" Observed species: presence from the full-grain survey (%s), cover from the 1 m² bout (%s), species level only. Reference community: <b>%d</b> species (%d entries incl. genus/aggregate codes). NEON's plant codes <i>are</i> USDA PLANTS symbols, so species join USDA directly (synonyms collapsed to the accepted name).%s%s",
+        tags$span(HTML(sprintf("Observed species: presence from the full-grain survey (%s), cover from the 1 m² bout (%s), species level only. Reference community: <b>%d</b> species (%d entries incl. genus/aggregate codes). NEON's plant codes <i>are</i> USDA PLANTS symbols, so species join USDA directly (synonyms collapsed to the accepted name).%s%s",
           htmltools::htmlEscape(ev_label("grain")), htmltools::htmlEscape(ev_label("cover")),
           mr$ref_n_species, mr$ref_n_all,
           if (!identical(ev$dom_basis, "none")) " Dominants = the core species making up the top 50% of reference production." else "",
-          absent_note))))
+          absent_note)))))
   })
 
   # Flag 1: coarse-rank advisory, surfaced FIRST (frames every other comparison)

@@ -291,7 +291,7 @@ ui <- bslib::page_fillable(
               p("Every observed-but-unlisted record stays visible for review. The current bundle does not use undocumented state-occurrence matching to silently demote records."),
               p("Labelled “review”, never “error”. Gaps in the reference list are real and common."))),
           div(class = "evo-subhead", bs_icon("info-circle"),
-            HTML("A <b>completeness and review</b> instrument, not an error detector. These taxa occurred in NEON records but are not on the single-point reference list bundled for this site.")),
+            tags$span(HTML("A <b>completeness and review</b> instrument, not an error detector. These taxa occurred in NEON records but are not on the single-point reference list bundled for this site."))),
           div(class = "evo-dl-row",
             downloadButton("evoCsvC", "Download (CSV + codebook ZIP)", class = "smt-clear-btn")),
           div(class = "evo-tbl-wrap", DT::DTOutput("evoTableC", width = "100%"))),
