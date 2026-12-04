@@ -1742,9 +1742,25 @@ server <- function(input, output, session) {
                  sprintf("%s%% introduced 1 m² cover (%s)", pct_introduced, qy))), htmltools::HTML),
         layerId = ~plotID) %>%
       leaflet::fitBounds(min(lb$lng), min(lb$lat), max(lb$lng), max(lb$lat)) %>%
-      leaflet::addLegend("bottomright", pal = pal, values = val,
-        title = if (metric == "pct_introduced") sprintf("%% introduced (%s)", qy) else sprintf("species / 400 m² (%s)", gy))
+      map_value_legend(pal, val, metric, qy, gy)
   })
+  # A gradient legend over a single value divides by a zero range and draws
+  # NaN SVG (BARR: 0% introduced on every plot), so one value gets one swatch.
+  map_value_legend <- function(m, pal, val, metric, qy, gy) {
+    title <- if (metric == "pct_introduced") sprintf("%% introduced (%s)", qy) else sprintf("species / 400 m² (%s)", gy)
+    na_lab <- if (metric == "pct_introduced") sprintf("no 1 m² record (%s)", qy) else "no value"
+    fin <- sort(unique(val[is.finite(val)]))
+    if (length(fin) >= 2)
+      return(leaflet::addLegend(m, "bottomright", pal = pal, values = val, title = title, na.label = na_lab))
+    cols <- character(0); labs <- character(0)
+    if (length(fin)) {
+      cols <- pal(fin)
+      labs <- paste0(format(fin), if (metric == "pct_introduced") "%" else "")
+    }
+    if (anyNA(val)) { cols <- c(cols, pal(NA)); labs <- c(labs, na_lab) }
+    if (!length(cols)) return(m)
+    leaflet::addLegend(m, "bottomright", colors = cols, labels = labs, title = title, opacity = 0.85)
+  }
   observeEvent(input$map_marker_click, { p <- input$map_marker_click$id; if (!is.null(p)) pick_plot(p, navigate = TRUE) })
 
   # ---- EXPECTED vs OBSERVED (the EcoPlot completeness + QC lens) -----------
