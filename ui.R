@@ -2,10 +2,6 @@
 # NEON Plant Diversity Explorer · ui.R
 # ===========================================================================
 
-# rarity-style tier badge for plots (richness-based), reused look from the flagship
-tier_badge <- function(label, color) tags$span(class = "tag-badge",
-  style = sprintf("background:%s;border-color:%s;color:#fff", color, color), label)
-
 plant_diversity_poster <- function() {
   tags$section(
     class = "pde-poster",
