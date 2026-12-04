@@ -30,6 +30,9 @@ lab <- hero_aria_label(203, "", "species", "full-grain survey 2023")
 check(identical(lab, "203 species, full-grain survey 2023. Open details"), "hero_aria_label: got '%s'", lab)
 lab2 <- hero_aria_label(9.6, "", "% introduced cover", NULL)
 check(grepl("9.6", lab2, fixed = TRUE), "hero_aria_label: value missing from '%s'", lab2)
+# the hero tile passes the percent sign as the value's suffix (the tile shows "9.6%")
+lab3 <- hero_aria_label(9.6, "%", "introduced cover", NULL)
+check(identical(lab3, "9.6% introduced cover. Open details"), "hero_aria_label: got '%s'", lab3)
 check(grepl("^n/a", hero_aria_label(NA, "", "plots")), "hero_aria_label: NA value is not n/a")
 
 # 3. short receipt keeps the full ID in title and shows only the tail

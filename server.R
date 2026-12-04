@@ -590,7 +590,7 @@ server <- function(input, output, session) {
         hero(n_plots, "plots", icon = "grid-3x3", tone = "pine", nav = "map",
              sub = if (grain_ok) sprintf("in the %s full-grain survey", gy) else NULL,
              sub2 = if (grain_ok && n_lb != n_plots) sprintf("%d with species-level IDs", n_lb) else NULL),
-        hero(site_intro, "% introduced cover", icon = "shield-exclamation", tone = "terra", nav = "invasive",
+        hero(site_intro, "introduced cover", suf = "%", icon = "shield-exclamation", tone = "terra", nav = "invasive",
              ttl = "Share of vegetative cover that is introduced. Cover is an ocular estimate and plant layers overlap, so this is a relative index, not a percent of ground.",
              sub = if (!cover_ok) NO_COVER_TXT
                    else if (!is.na(ucs)) sprintf("1 m² bout %s · %.0f%% of cover is unknown status", qy, ucs)
