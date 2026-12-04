@@ -393,7 +393,7 @@ ui <- bslib::page_fillable(
             card(full_screen = TRUE,
               card_head("geo-alt", "Where it occurs",
                 info_pop("Reading this",
-                  p("One row per site where this species was recorded, with the site's mean 1 m^2 percent cover for it and the years it was seen. Cover is a ", tags$b("within-site index"), ", not an absolute ranking across sites."))),
+                  p("One row per site where this species was recorded, with the site's mean 1 m² percent cover for it and the years it was seen. Cover is a ", tags$b("within-site index"), ", not an absolute ranking across sites."))),
               uiOutput("searchTaxonCount"),
               div(style = "width:100%", DTOutput("searchTaxonTbl"))))),
 
@@ -419,7 +419,7 @@ ui <- bslib::page_fillable(
               div(style = "width:100%", DTOutput("searchThreshTbl"))))),
 
         p(class = "dim", style = "margin-top:14px;font-size:12px",
-          "Percent cover is a relative within-site index from the 1 m^2 quadrats (space-for-time, not an absolute or census number). Pick a site and press Explore to load it into every other tab."))
+          "Percent cover is a relative within-site index from the 1 m² quadrats (space-for-time, not an absolute or census number). Pick a site and press Explore to load it into every other tab."))
       ),
 
       nav_menu(title = tagList(bs_icon("grid-3x3-gap"), " Plots"),

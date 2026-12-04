@@ -418,11 +418,13 @@ server <- function(input, output, session) {
   })
 
   output$searchTaxonCount <- renderUI({
+    # check for a pick first: search_taxon_rows() req()s one, and that silent
+    # stop used to blank this card before the prompt could show
+    if (!nzchar(input$searchTaxon %||% ""))
+      return(p(class = "dim search-count", "Pick a species to see where it occurs."))
     d <- search_taxon_rows()
     n <- if (is.null(d)) 0 else nrow(d)
     tot <- if (!is.null(SEARCH_INDEX)) nrow(SEARCH_INDEX$sites) else length(BUNDLED)
-    if (!nzchar(input$searchTaxon %||% ""))
-      return(p(class = "dim search-count", "Pick a species to see where it occurs."))
     p(class = "search-count", sprintf("%d of %d sites", n, tot))
   })
 
@@ -1123,7 +1125,7 @@ server <- function(input, output, session) {
           tags$span(class = "ec-demo", "descriptive only")),
       div(class = "ec-hero",
         div(class = "ec-hero-text",
-          tags$span(class = "ec-strength", tools::toTitleCase(v$word)), " · ", tolower(metricLab), " vs ",
+          tags$span(class = "ec-strength", sentence_case(v$word)), " · ", tolower(metricLab), " vs ",
           tags$span(class = "ec-driver", tolower(pk$label))),
         div(class = paste("ec-rvalue", if (pos) "ec-sgn-pos" else "ec-sgn-neg"),
           title = "Spearman rank-correlation, -1 to +1, at the best lag",
@@ -1372,7 +1374,7 @@ server <- function(input, output, session) {
       units = attr(rv$cover, "sampled_units", exact = TRUE)) else NULL
     sa <- species_area_plot(rv$snap, pid)
     tile <- function(v, l) div(class = "qc-tile", div(class = "qc-tile-v", v), div(class = "qc-tile-l", l))
-    pivbar <- if (!in_q || !is.finite(row$total_cover %||% NA_real_)) p(class = "qc-cap-note", tools::toTitleCase(no_q_txt), ".") else {
+    pivbar <- if (!in_q || !is.finite(row$total_cover %||% NA_real_)) p(class = "qc-cap-note", sentence_case(no_q_txt), ".") else {
       nat <- ifelse(is.na(row$native_cover), 0, row$native_cover); intro <- ifelse(is.na(row$intro_cover), 0, row$intro_cover)
       tot <- nat + intro; np <- if (tot>0) round(100*nat/tot) else 0; ip <- 100 - np
       div(class = "piv-bar", title = sprintf("%d%% native / %d%% introduced cover", np, ip),
@@ -1409,7 +1411,7 @@ server <- function(input, output, session) {
             tags$td(em(top$scientificName[i])), tags$td(top$family[i] %||% "n/a"),
             tags$td(span(style = sprintf("color:%s;font-weight:600", NATIVITY_COLS[top$nativity[i]]), top$nativity[i])),
             tags$td(watchlist_cover_label(top$mean_cover[i])))))))
-      } else p(class = "qc-cap-note", if (in_q) "No 1 m² cover recorded for this plot." else paste0(tools::toTitleCase(no_q_txt), ".")))
+      } else p(class = "qc-cap-note", if (in_q) "No 1 m² cover recorded for this plot." else paste0(sentence_case(no_q_txt), ".")))
     div(body, div(class = "qc-toolbar",
       tags$button(class = "smt-snap-btn", type = "button", onclick = "smtSaveQcCard()", bsicons::bs_icon("download"), " Save plot card (PNG)"),
       downloadButton("plotCsv", "Download plot data (CSV)", class = "smt-clear-btn")))

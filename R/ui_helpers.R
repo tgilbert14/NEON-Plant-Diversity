@@ -40,6 +40,15 @@ hero_aria_label <- function(value, suffix = "", label = "", sub = NULL) {
   paste0(val, suf, lab, s, ". Open details")
 }
 
+# First letter up, the rest untouched: tools::toTitleCase() turned
+# "no 1 m² record" into "No 1 M² Record" and "no clear pattern" into a title.
+# sentence_case("no clear pattern") -> "No clear pattern"
+sentence_case <- function(x) {
+  x <- as.character(.ui_scalar(x))
+  if (is.na(x) || !nzchar(x)) return(x)
+  paste0(toupper(substr(x, 1L, 1L)), substring(x, 2L))
+}
+
 # Short source receipt for the hero band. The visible text carries the record
 # span, release, query cutoff and the last six characters of the receipt ID; the
 # full ID rides in the title attribute (and in the PDF and provenance export).
@@ -139,11 +148,12 @@ neon_notices_html <- function(notices, class = "neon-notices", heading = "NEON n
   items <- lapply(seq_len(nrow(notices)), function(i) {
     id <- as.character(notices$id[i]); dt <- as.character(notices$date[i])
     txt <- as.character(notices$text[i])
+    # the colon rides inside the span: as its own child it rendered "2026-01-28 : text"
     htmltools::tags$li(
       htmltools::tags$span(class = "neon-notice-id",
-        sprintf("NEON %s%s", if (is.na(id)) "notice" else paste("change log", id),
+        sprintf("NEON %s%s:", if (is.na(id)) "notice" else paste("change log", id),
                 if (is.na(dt) || !nzchar(dt)) "" else paste0(", ", dt))),
-      ": ", if (is.na(txt)) "n/a" else txt)
+      if (is.na(txt)) "n/a" else txt)
   })
   htmltools::tags$div(class = class,
     htmltools::tags$span(class = "neon-notices-h", heading),

@@ -65,4 +65,13 @@ check(!grepl("fillable=\"FALSE\"", full, fixed = TRUE), "page: stray fillable at
 # 7. info popover triggers carry an accessible name
 check(grepl("aria-label=\"About: ", page, fixed = TRUE), "info_pop: trigger has no aria-label")
 
+# 8. sentence case keeps units and the rest of the phrase as written
+check(identical(sentence_case("no 1 m² record in the 2024 bout"), "No 1 m² record in the 2024 bout"),
+      "sentence_case: got '%s'", sentence_case("no 1 m² record in the 2024 bout"))
+check(identical(sentence_case("no clear pattern"), "No clear pattern"), "sentence_case: verdict not sentence case")
+
+# 9. a NEON notice reads "<id>, <date>: <text>" with no space before the colon
+nt <- as.character(neon_notices_html(data.frame(id = "110012", date = "2026-01-28", text = "Suspended sampling.")))
+check(grepl("2026-01-28:</span>", nt, fixed = TRUE), "neon_notices_html: colon is not attached to the date")
+
 cat("ui-contract fixtures: PASS\n")
