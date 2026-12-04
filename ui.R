@@ -77,18 +77,6 @@ ui <- bslib::page_fillable(
         input_dark_mode(id = "colorMode", mode = "light")))
   ),
 
-  # "Open a plot's profile" picker: was in the sidebar, now a hidden body block
-  # revealed on site load (server: shinyjs::show("plotPickerWrap")). Same ids
-  # (plotSel, surpriseBtn) so the server logic is untouched.
-  hidden(div(id = "plotPickerWrap", class = "plot-picker-wrap",
-    div(class = "ppw-row",
-      div(class = "ppw-sel",
-        selectizeInput("plotSel", label = tagList(bs_icon("search"), " Open a plot's profile"),
-                       choices = NULL, width = "100%",
-                       options = list(placeholder = "Pick a plot…"))),
-      actionButton("surpriseBtn", tagList(bs_icon("dice-5-fill"), " Surprise me"),
-                   class = "btn-outline-dark ppw-surprise")))),
-
   # ---- loading overlay ---------------------------------------------------
   div(id = "loadOverlay", class = "load-overlay", role = "status", `aria-live` = "polite",
       `aria-busy` = "true", `aria-atomic` = "true",
@@ -157,13 +145,6 @@ ui <- bslib::page_fillable(
 
       nav_panel(title = tagList(bs_icon("compass"), " Overview"), value = "overview",
         div(class = "tab-scope", uiOutput("scopeOverview", inline = TRUE)),
-        div(class = "home-nav",
-          actionButton("goDiversity", tagList(bs_icon("diagram-3-fill"), div("Diversity"), tags$small("richness & species-area")), class = "home-btn"),
-          actionButton("goInvasive", tagList(bs_icon("shield-exclamation"), div("Native vs Invasive"), tags$small("the invasion lens")), class = "home-btn home-btn-star"),
-          actionButton("goExpected", tagList(bs_icon("clipboard-check"), div("Expected vs Observed"), tags$small("completeness & QC")), class = "home-btn"),
-          actionButton("goLab", tagList(bs_icon("bullseye"), div("Diversity Lab"), tags$small("every plot, pinnable")), class = "home-btn"),
-          actionButton("goPlot", tagList(bs_icon("flower1"), div("Plot Profile"), tags$small("drill into one plot")), class = "home-btn"),
-          actionButton("goMap", tagList(bs_icon("map-fill"), div("Map"), tags$small("plots across the site")), class = "home-btn")),
         div(class = "tools-strip",
           actionButton("compareBtn", tagList(bs_icon("layout-split"), " Compare two sites"), class = "btn-outline-dark btn-sm"),
           downloadButton("allDataZip", "Download all data (ZIP of CSVs + dictionary)", class = "btn-outline-dark btn-sm")),
@@ -459,6 +440,16 @@ ui <- bslib::page_fillable(
 
       nav_panel(title = tagList(bs_icon("flower1"), " Plot Profile"), value = "plot",
         div(class = "tab-scope", uiOutput("scopePlot", inline = TRUE)),
+        # the plot picker lives with the profile it opens (it sat above the
+        # site hero); revealed on site load (server: shinyjs::show("plotPickerWrap"))
+        hidden(div(id = "plotPickerWrap", class = "plot-picker-wrap",
+          div(class = "ppw-row",
+            div(class = "ppw-sel",
+              selectizeInput("plotSel", label = tagList(bs_icon("search"), " Open a plot's profile"),
+                             choices = NULL, width = "100%",
+                             options = list(placeholder = "Pick a plot…"))),
+            actionButton("surpriseBtn", tagList(bs_icon("dice-5-fill"), " Surprise me"),
+                         class = "btn-outline-dark ppw-surprise")))),
         uiOutput("plotProfile")),
 
       nav_panel(title = tagList(bs_icon("map-fill"), " Map"), value = "map",

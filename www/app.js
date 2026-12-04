@@ -126,7 +126,15 @@ function smtTryReveal() {
   if (!hero) return;
   window.__smtPendingReveal = false;
   var target = document.getElementById("main-content") || hero;
-  try { target.scrollIntoView({ behavior: "auto", block: "start" }); } catch (e) { target.scrollIntoView(); }
+  // A hero that fits the first screen from the very top keeps the top bar in
+  // view (scroll to 0); a hero further down (a long scroll in the splash) is
+  // scrolled to.
+  var heroTop = hero.getBoundingClientRect().top + (window.pageYOffset || 0);
+  if (heroTop < window.innerHeight * 0.4) {
+    try { window.scrollTo(0, 0); } catch (e) {}
+  } else {
+    try { target.scrollIntoView({ behavior: "auto", block: "start" }); } catch (e) { target.scrollIntoView(); }
+  }
   // Focus moves for keyboard and screen-reader users; the outline that marks a
   // skip-link landing stays off for this automatic move (styles.css).
   target.classList.add("smt-revealed");

@@ -363,12 +363,6 @@ server <- function(input, output, session) {
   })
   observeEvent(input$surpriseBtn, { lb <- rv$lb; req(lb); pick_plot(sample(lb$plotID, 1), navigate = TRUE) })
 
-  # nav buttons
-  observeEvent(input$goDiversity, nav_select("tabs", "diversity"))
-  observeEvent(input$goInvasive,  nav_select("tabs", "invasive"))
-  observeEvent(input$goLab,       nav_select("tabs", "lab"))
-  observeEvent(input$goPlot,      { if (is.null(rv$plot) && !is.null(rv$lb)) rv$plot <- rv$lb$plotID[1]; nav_select("tabs", "plot") })
-  observeEvent(input$goMap,       nav_select("tabs", "map"))
   # the four hero KPI cards are nav doors -> the tab that explains each metric
   observeEvent(input$heroNav, {
     tab <- input$heroNav; if (!is.null(tab) && nzchar(tab)) nav_select("tabs", tab)
@@ -1356,7 +1350,7 @@ server <- function(input, output, session) {
     if (is.null(rv$plot)) return(div(class = "qc-empty",
       div(class = "qc-empty-icon", "\U0001F33F"),
       h4("Tap a plot to see its card"),
-      p("Tap a dot above and choose “Open plot profile”, or use the plot picker at the top.")))
+      p("Tap a dot above to pin its card, then choose “Open plot profile”.")))
     lb <- rv$lb; row <- lb[lb$plotID == rv$plot, ]; if (!nrow(row)) return(NULL)
     div(class = "lab-sel",
       span(class = "ls-emoji", "\U0001F33E"),
@@ -1440,7 +1434,7 @@ server <- function(input, output, session) {
     if (is.null(rv$plot)) return(div(class = "qc-empty",
       div(class = "qc-empty-icon", "\U0001F33F"),
       h4("Pick a plot to open its profile"),
-      p("Use the Diversity Lab (tap a dot → “Open plot profile”) or the “Open a plot's profile” picker at the top.")))
+      p("Choose one in the picker above, or tap a dot in the Diversity Lab and choose “Open plot profile”.")))
     div(class = "plot-profile-wrap", plot_card_ui(rv$plot))
   })
 
@@ -1772,8 +1766,6 @@ server <- function(input, output, session) {
   observeEvent(input$map_marker_click, { p <- input$map_marker_click$id; if (!is.null(p)) pick_plot(p, navigate = TRUE) })
 
   # ---- EXPECTED vs OBSERVED (the EcoPlot completeness + QC lens) -----------
-  observeEvent(input$goExpected, nav_select("tabs", "expected"))
-
   expected_for_site <- reactive({ load_expected(rv$site) })
   evo <- reactive({
     occ <- rv$occ; e <- expected_for_site()
