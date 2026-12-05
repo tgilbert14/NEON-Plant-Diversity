@@ -879,14 +879,16 @@ assert(!any(vapply(c(list(committed_sig), attributes(committed_sig)),
        !any(grepl("built|_at$|time", names(attributes(committed_sig)))),
        "annual signals: a build date or time is in the file")
 # the usual survey month comes from the producer's per-visit effort table; a
-# bundle built before that table has no date at all, so the month is NA.
+# bundle built before that table has no date at all, so the month is NA.  Both
+# cases are built here, so the check holds whichever bundles are committed.
 sm_bundle <- list(occ = srer$occ, effort = data.frame(
   year = c(2021L, 2022L, 2023L, 2023L, 2023L), bout = c("2", "2", "2", "1", "2"),
   plotID = c("SRER_001", "SRER_001", "SRER_001", "SRER_001", "SRER_002"), scale = 1L,
   n_subplots = 6L, n_subplots_impractical = c(0L, 0L, 0L, 0L, 6L),
   sampling_impractical = "", end_month = c("2021-09", "2022-09", "2023-08", "2023-04", "2023-08"),
   stringsAsFactors = FALSE))
-assert(identical(plant_survey_month(sm_bundle), 9L) && identical(plant_survey_month(srer), NA_integer_),
+assert(identical(plant_survey_month(sm_bundle), 9L) &&
+       identical(plant_survey_month(list(occ = srer$occ)), NA_integer_),
        "plant_survey_month() is not the usual end month of the fixed bout's sampled visits")
 
 # SJER introduced cover: one start-up year (2015, 3 plots) used to shrink the

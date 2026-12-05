@@ -3550,10 +3550,10 @@
       "checksum": "469ad914fd739fcd508b43191b00da1f"
     },
     "R/ui_helpers.R": {
-      "checksum": "335372fef4c8ab40d30bd8b4ea12eb4a"
+      "checksum": "81963bb564441aee68b9bc06318e22fc"
     },
     "server.R": {
-      "checksum": "784a466416149bbf8eef503cff0e6c1c"
+      "checksum": "6d86873e13a005053a89336d7f1c8f60"
     },
     "ui.R": {
       "checksum": "db3b1e2e3b292a959a87ff7a722afc89"
@@ -3574,7 +3574,7 @@
       "checksum": "95c2ddd01c3373e14220854068df7520"
     },
     "www/runtime-receipt.txt": {
-      "checksum": "78edbc8f332d120844c01f51205fc744"
+      "checksum": "9489a75c14dbf3b429639b3ef0d9a733"
     },
     "www/styles.css": {
       "checksum": "099c23dfde6b2b6aff8a0219669acda5"
