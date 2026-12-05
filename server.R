@@ -1240,8 +1240,8 @@ server <- function(input, output, session) {
                      range = c(-1, 1), zeroline = TRUE, zerolinecolor = "rgba(31,42,48,0.30)"),
         yaxis = list(title = ""), margin = list(b = 72),
         annotations = c(bar_labels, list(list(
-          text = sprintf("largest of %d context series%s \U00D7 3 lags \U00B7 sorted by |r| \U00B7 descriptive, not independent evidence",
-                         n_drv, if (n_drv == 1) "" else "s"),
+          text = sprintf("largest of %d context series \U00D7 %d lags \U00B7 sorted by |r| \U00B7 descriptive, not independent evidence",
+                         n_drv, length(ENV_LAGS)),
           x = 0, y = -0.30, xref = "paper", yref = "paper", xanchor = "left", yanchor = "top",
           showarrow = FALSE, font = list(color = if (is_dark()) "#9fb0c4" else "#8a97a8", size = 10)))))
   })
