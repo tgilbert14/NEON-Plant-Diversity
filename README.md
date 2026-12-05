@@ -294,3 +294,9 @@ an independent adapter and old/new parity ([docs/DRIVER-KNOWLEDGE-PACKAGE.md](do
 
 Built by Desert Data Labs, Tucson, AZ ([desertdatalabs@gmail.com](mailto:desertdatalabs@gmail.com)).
 Independent and unofficial; not endorsed by NEON, Battelle, NSF, USDA or NRCS.
+
+## License
+
+The code in this repository is released under the [MIT License](LICENSE): use it, change it and share it, and keep the copyright and license notice with any copy. Copyright (c) 2026 Desert Data Labs LLC.
+
+The NEON data shown here is not covered by that license. It belongs to the National Ecological Observatory Network and is used under [NEON's data policy](https://www.neonscience.org/data-samples/data-policies-citation), which asks that you cite the data product and release you use.
