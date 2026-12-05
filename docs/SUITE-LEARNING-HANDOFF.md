@@ -49,7 +49,7 @@ This file is the reusable learning package for the next companion app and the fi
 4. Keep grain in the metric name and UI.
 5. Route contradictory classifications to Unknown/review; do not hide them with a mode.
 6. A reference list inherits its spatial lookup scope. One centroid/soil unit cannot become site truth.
-7. Short per-site annual records are context, not Driver edges—even after a search-corrected p-value.
+7. Short per-site annual records are context, not Driver edges, even after a search-corrected p-value.
 8. Composition, phenology, and standing stock are different producer signals and should have different app owners.
 
 ## Data and release lessons

@@ -301,7 +301,8 @@ This is the release boundary for Plant Diversity. A local success, a green deplo
   (content ID `019ee109-30ae-006e-cb3b-143afeac57e3`). Nothing was pushed,
   merged, dispatched, or deployed in this local candidate pass.
 - Pages and the in-app first-run poster no longer overlay the sentence
-  “Editorial illustration—not a field photograph or data record.” The matching
+  `Editorial illustration\u2014not a field photograph or data record.` (the dash
+  written as the escape `scripts/check_cover.mjs` matches). The matching
   caption-only CSS was removed. Descriptive alt text, durable image provenance,
   nested-grain/source scope, `DP1.10058.001`, and the productivity/diversity/
   health limitations are unchanged. `scripts/check_cover.mjs` now fails if
@@ -408,7 +409,7 @@ committed release-byte equality gate before merge.
   `1addb5ae4e5adcc3bce64016ea0a7ecce0b987b184949187742f404cc46a424a`.
 - The measured suite audit ran from the Driver worktree with
   `Rscript --vanilla scripts/audit_suite_compatibility.R
-  /Users/vgs/Documents/Codex/2026-07-22/we-have-been-working-through-updating/work/repos
+  <local workspace>/work/repos
   plant_diversity`. The 46-site current family is visible, but annual eligible
   support and a Driver site-year join remain `UNMEASURED`: the source does not
   preserve an explicit sampled-empty opportunity ledger. The current Driver pin
@@ -634,13 +635,13 @@ register, then continue the independently gated companion-app release queue.
   order (`materialize -> save -> child verify -> rename`) and the restricted
   publisher contract. Local R was 4.5.3 with `arrow`, `neonUtilities`, and
   `tibble` absent. Exact local results:
-  `Rscript --vanilla scripts/test_raw_portability.R` — PASS;
-  `Rscript --vanilla scripts/test_build_script_portability.R` — PASS; parse of
-  all 26 app/R/script files — PASS; read-only materialization of the `occ` and
+  `Rscript --vanilla scripts/test_raw_portability.R`: PASS;
+  `Rscript --vanilla scripts/test_build_script_portability.R`: PASS; parse of
+  all 26 app/R/script files: PASS; read-only materialization of the `occ` and
   `ground` frames in all 46 committed bundles preserved exact values, classes,
-  and attributes — PASS; corrected Ruby safe-load of both changed
-  workflow YAML files — PASS; extraction of the restricted publisher run block
-  with PyYAML followed by `bash -n` — PASS; and `git diff --check` — PASS. The
+  and attributes: PASS; corrected Ruby safe-load of both changed
+  workflow YAML files: PASS; extraction of the restricted publisher run block
+  with PyYAML followed by `bash -n`: PASS; and `git diff --check`: PASS. The
   first Ruby diagnostic used the unavailable `YAML.safe_load_file` method and
   failed before reading either workflow; rerunning with
   `YAML.safe_load(File.read(...))` passed.
@@ -694,7 +695,7 @@ register, then continue the independently gated companion-app release queue.
   gates remain for the pinned validator. No scientific estimator, source family,
   bundle, or Driver byte changed.
 
-## Production release receipt — 2026-07-19
+## Production release receipt, 2026-07-19
 
 **Outcome: PASS for the exact legacy application release; CONTEXT / NO DRIVER BYTE CHANGE for Cascade.** The method, export, interface, deployment, and production-health gates closed. The plant source family remains `legacy-partial`, so this release does not invent an upstream build date, official NEON release, or query cutoff and does not authorize current-source or causal Driver promotion.
 

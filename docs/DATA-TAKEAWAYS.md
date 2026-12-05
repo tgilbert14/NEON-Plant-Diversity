@@ -1,4 +1,4 @@
-# NEON Plant Diversity Explorer — Data Takeaways and Validation Status
+# NEON Plant Diversity Explorer: Data Takeaways and Validation Status
 
 _Human source-family review for NEON DP1.10058.001 · RELEASE-2026 candidate 2026-10-26 (supersedes the 2026-10-21 candidate)._
 

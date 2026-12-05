@@ -1,4 +1,4 @@
-# Plant Presence and Percent Cover — Expert Review
+# Plant Presence and Percent Cover: Expert Review
 
 _NEON DP1.10058.001 · human source-family review for the RELEASE-2026 candidate of 2026-10-26_
 
