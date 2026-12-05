@@ -117,7 +117,7 @@ system asks for reduced motion.
 
 | Number | Definition | Caveat |
 | --- | --- | --- |
-| Survey events | Richness, plots and the species-area curve use the latest *full-grain survey*: one year and bout with 1, 10 and 100 m² records. Cover, Hill numbers, Chao2 and the watchlist use the latest complete *1 m² bout*. | Since 2019 NEON surveys the 10 and 100 m² subplots every other year, so the two are often different years (2023 and 2024 at SRER). Both are named in the hero band, the PDF and every export. |
+| Survey events | Richness, plots and the species-area curve use the latest *full-grain survey*: one year and bout with 1, 10 and 100 m² records. Cover, Hill numbers, Chao2 and the watchlist use the latest complete *1 m² bout*. | Since 2019 NEON surveys the 10 and 100 m² subplots every other year, and the two events are often different years (2023 and 2024 at SRER). Both are named in the hero band, the PDF and every export. |
 | Species (hero) | Distinct species-level names in the full-grain survey across all of the site's plots. Genus-only ("sp.") and ambiguous ("A/B") records are left out. | More plots find more species, so this total is not effort-standardized. Compare sites with mean species per 400 m² plot. |
 | Introduced species (hero) | Distinct species-level names with introduced status in the full-grain survey. | The same effort caveat as the species count. |
 | Species-area curve | Mean species per plot at 1 m² (quadrat), 10 m² (subplot including its nested 1 m² quadrat), 100 m² (corner including its nested 10 and 1 m² records) and 400 m² (the whole plot). | Describes how mean richness changes across the measured grains. Its slope or flattening at 400 m² does not reveal total site richness or prove sampling completeness. |
@@ -189,7 +189,7 @@ Rscript -e 'pkgs <- c("shiny", "bslib", "bsicons", "dplyr", "tidyr", "stringr", 
 Rscript -e 'shiny::runApp(".", port = 7411)'
 ```
 
-Then open <http://127.0.0.1:7411>. The app reads only the committed bundles, so it needs no NEON token; only
+Then open <http://127.0.0.1:7411>. The app reads only the committed bundles and needs no NEON token. Only
 the map tiles come from the internet (Esri tiles, or CARTO when `CARTO_BASEMAP_KEY` is set). These commands
 were last run on 2026-12-04 with R 4.5.2 on macOS (arm64) and shiny 1.14.0. Connect Cloud installs the exact
 versions pinned in `manifest.json` (for example bslib 0.11.0, plotly 4.12.0 and terra 1.8-50), which can
