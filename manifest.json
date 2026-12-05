@@ -3106,10 +3106,10 @@
   },
   "files": {
     "data-sample/demo.rds": {
-      "checksum": "0ac5f2dbcfc50dc36aa0f7060d973098"
+      "checksum": "c1a6884b3cc0c0dd8962b90faf3f3177"
     },
     "data/annual_signals.rds": {
-      "checksum": "2ea9efb9cbadb6e34bc450952c0d5997"
+      "checksum": "5b34f20e56fa3ec29c898855c8239a8a"
     },
     "data/authority/plants_lookup.rds": {
       "checksum": "fbb14f8d1c160413c5c2b8fbf7c910d2"
@@ -3364,157 +3364,157 @@
       "checksum": "99ce09d4d44925ebf2bfe3f416d265fc"
     },
     "data/search_index.rds": {
-      "checksum": "79538ac464a40cbbd9dc781584403fa8"
+      "checksum": "39eee3bda95f344e0ceefd6b9c4aa9cf"
     },
     "data/site_card_index.rds": {
       "checksum": "1a4ee4bb96e5339c3c32a6a3bc549cc0"
     },
     "data/site_index.rds": {
-      "checksum": "c9a55fa9ef34aa7828ce750512ce210b"
+      "checksum": "abdb83b0f46b72cec4a9ed5581300039"
     },
     "data/sites/ABBY.rds": {
-      "checksum": "487d31e0a49b8c08395f71bea7230157"
+      "checksum": "8623f7ae5fdfc1b098093608ccacc994"
     },
     "data/sites/BARR.rds": {
-      "checksum": "ee6f0dd7eeaafafb7ebd0a519c5dcdd6"
+      "checksum": "9991964edca30cb3b54c53cd313d0752"
     },
     "data/sites/BART.rds": {
-      "checksum": "de65dd870a433593c0fdc84a590b02b3"
+      "checksum": "2f15220afa2a3d86e9f5bef7f0931f89"
     },
     "data/sites/BLAN.rds": {
-      "checksum": "07392ad5981b3524ddd7c494ac3c7b49"
+      "checksum": "485032141a18f74b45f2a07c9209320c"
     },
     "data/sites/BONA.rds": {
-      "checksum": "60f8a3b717e63e92384b8d9e90accdbe"
+      "checksum": "9b889220599a5f3701a3c463a479cc55"
     },
     "data/sites/CLBJ.rds": {
-      "checksum": "c8393bc33f89b095b2cc2aa382453f86"
+      "checksum": "318abacca2e7be8a9f24c8e285cc62f8"
     },
     "data/sites/CPER.rds": {
-      "checksum": "1cb6525117d19c0edefb9d0d74ac64e8"
+      "checksum": "054ac61cde2ba30b9383ea4e53704f9a"
     },
     "data/sites/DCFS.rds": {
-      "checksum": "13460ba34de7a846eee23a76c977609f"
+      "checksum": "7b11b34c01e12f421fd1d85041c35c61"
     },
     "data/sites/DEJU.rds": {
-      "checksum": "d1bb65abc09b98600a1a1e77b5712b01"
+      "checksum": "fef5a016c36c165d1cdba7e1010d6f39"
     },
     "data/sites/DELA.rds": {
-      "checksum": "10b9136570792a0fad3c472441c9a572"
+      "checksum": "987a2012bb1cce6dbf7a2a3023694154"
     },
     "data/sites/DSNY.rds": {
-      "checksum": "65eb697057e211dc3437e2dc6626f14b"
+      "checksum": "74409b8eb761681c686a68009d6b6f51"
     },
     "data/sites/GRSM.rds": {
-      "checksum": "74d51eeedfccef55fe8a6d3e928ddfbe"
+      "checksum": "a3554e4c5ed03e60c24b88da2da41046"
     },
     "data/sites/GUAN.rds": {
-      "checksum": "3121d396de2232bbccd3acfb7aeeae11"
+      "checksum": "a2c6782b84bcb2f605bd27425cab221b"
     },
     "data/sites/HARV.rds": {
-      "checksum": "d43e0254a04cbcbfe6c65276eb54dc0e"
+      "checksum": "edc8202438a9e58a4ad5c3bee60fb025"
     },
     "data/sites/HEAL.rds": {
-      "checksum": "4244b89238f03b199249d0750e77bdc4"
+      "checksum": "f7780d1c3fcabee2eacd8e59db11e554"
     },
     "data/sites/JERC.rds": {
-      "checksum": "a1f9bbeb8613576296a71c75a79e93b6"
+      "checksum": "63538b6a18eec9a027895266ac74d54a"
     },
     "data/sites/JORN.rds": {
-      "checksum": "e57d4dbe42579ec90e2d9808409e535e"
+      "checksum": "ef24f464e58543423da14c9eddc1bd6b"
     },
     "data/sites/KONA.rds": {
-      "checksum": "c1886b72ad3f38a9e2dcd40df9be4907"
+      "checksum": "fd31fa88ab60f992b97862b6ebb88aa7"
     },
     "data/sites/KONZ.rds": {
-      "checksum": "48382a813b7c2eb7b7ee5b750c48d3e0"
+      "checksum": "8c8fdae567251849471d739f354fdcd9"
     },
     "data/sites/LAJA.rds": {
-      "checksum": "a497a91a53833db01a4c3968e901dfbe"
+      "checksum": "e5aed1a7ce291a1cd8630eb9d541b11a"
     },
     "data/sites/LENO.rds": {
-      "checksum": "578fe66213d914e29259e28607a41cf3"
+      "checksum": "87d468de72ab8af80b4a1376f3eed8b6"
     },
     "data/sites/MLBS.rds": {
-      "checksum": "a663f11e59896e3f7290ef1c2df96263"
+      "checksum": "7341dc8e20aa3d54eda4ac0999890e24"
     },
     "data/sites/MOAB.rds": {
-      "checksum": "778a234fe5ad7787c7d3f64b78bbd896"
+      "checksum": "356b3495b01ef7bbe5429983f2865247"
     },
     "data/sites/NIWO.rds": {
-      "checksum": "4ca563df571c6b862ed7262ad173a7ee"
+      "checksum": "3f49dcfc917efefa9513bb27dc00b2cc"
     },
     "data/sites/NOGP.rds": {
-      "checksum": "19c0f4e6d39cfca594dcaab7080424c4"
+      "checksum": "39d981630975f3ed2712a372bfb91bf6"
     },
     "data/sites/OAES.rds": {
-      "checksum": "f1f51a953ade6065a870ffee8c5bdcd4"
+      "checksum": "a11f168603e1cb5631b6dcf5aa516f36"
     },
     "data/sites/ONAQ.rds": {
-      "checksum": "d59e801fc6880c4bfd4d3c2d60facb9f"
+      "checksum": "6dcf46b3513a5dc51fa62996c9cc22ad"
     },
     "data/sites/ORNL.rds": {
-      "checksum": "4b7896c474d45823cae6caf2e0af316d"
+      "checksum": "9055d3ef88671cf6d98f7e5c9e0c0f2c"
     },
     "data/sites/OSBS.rds": {
-      "checksum": "929c2a91747066b3bb2d420b22340970"
+      "checksum": "9b3f06bb4df6ce12c409ee090c5032da"
     },
     "data/sites/RMNP.rds": {
-      "checksum": "7473c8cb41f858faf397e9145e83408d"
+      "checksum": "edc5f84c38acabdc292ef72f60bfe42a"
     },
     "data/sites/SCBI.rds": {
-      "checksum": "a35effd06bdc1e0851bac8199aa17d6f"
+      "checksum": "f87ae8ff912e8ae61a9a351dd7631c12"
     },
     "data/sites/SERC.rds": {
-      "checksum": "f821d0737093da55b59de0a63f88e708"
+      "checksum": "8faaf38c849842ea8c521a521e20c140"
     },
     "data/sites/SJER.rds": {
-      "checksum": "2efe7595f43642750f3d28be41040f34"
+      "checksum": "8c81bf4db6e5309833db0c274fd5bd62"
     },
     "data/sites/SOAP.rds": {
-      "checksum": "45dd3749ebe0224c2879a24d6f81977c"
+      "checksum": "8b5b82a82f96f6c26145150dfc3028ed"
     },
     "data/sites/SRER.rds": {
-      "checksum": "0ac5f2dbcfc50dc36aa0f7060d973098"
+      "checksum": "c1a6884b3cc0c0dd8962b90faf3f3177"
     },
     "data/sites/STEI.rds": {
-      "checksum": "279962b6796c48be6e1761e09ef42e2d"
+      "checksum": "3d2bd1a36b66f38d8d0d83999aca2dea"
     },
     "data/sites/STER.rds": {
-      "checksum": "b90928112d4edcd6d09fe37d9da7168e"
+      "checksum": "9845c8084a05d577a56c633c51916c22"
     },
     "data/sites/TALL.rds": {
-      "checksum": "313883ed245e4aa077a98a7d76c774d9"
+      "checksum": "57452a6271a9b6db6528460ab0474359"
     },
     "data/sites/TEAK.rds": {
-      "checksum": "497e635ce0704638fae90a2ddda105aa"
+      "checksum": "685a80318ce554e341d4c3512862b87b"
     },
     "data/sites/TOOL.rds": {
-      "checksum": "3f36453b94e8f08c660110b26140dabd"
+      "checksum": "5393481d7fa3ebbbb10bfbc438d63468"
     },
     "data/sites/TREE.rds": {
-      "checksum": "1453a669c68454c6c01e2dc8d09fd0ff"
+      "checksum": "e5ed7956da433dd98f5be6d1f1966791"
     },
     "data/sites/UKFS.rds": {
-      "checksum": "eaff148d1c3ad8ac7b2823b4ef32ed83"
+      "checksum": "ccfb4cabd7234fc28525be4d139edd46"
     },
     "data/sites/UNDE.rds": {
-      "checksum": "c0e86bb6be1925addcf5f310f3d3b0ca"
+      "checksum": "d5fac03cbac3428987db8f23a1325191"
     },
     "data/sites/WOOD.rds": {
-      "checksum": "82a9654b4b9d952cc2ea7487bafffada"
+      "checksum": "a09fa9b5562089c47cd5a3e771c7469c"
     },
     "data/sites/WREF.rds": {
-      "checksum": "b4eb481f4465e4fdcfcd3969c94adfb1"
+      "checksum": "837fcbfdb5e95480943daec96b811418"
     },
     "data/sites/YELL.rds": {
-      "checksum": "88ed9f3a66197304990944ed4089a5e9"
+      "checksum": "49b388dba1ef3d48d0d45ade44cd3eaa"
     },
     "data/source/neon-change-log.json": {
       "checksum": "8ce9af9b1673df6f8e5498abbc61fd5e"
     },
     "data/source/plant-raw-SHA256SUMS.txt": {
-      "checksum": "c0f6957103fd5a4b3532620680361417"
+      "checksum": "865463b2d62ffa7bef67232a9b527bb9"
     },
     "global.R": {
       "checksum": "6ffa16c0312be5994c81ed43d6f5c465"
@@ -3574,7 +3574,7 @@
       "checksum": "95c2ddd01c3373e14220854068df7520"
     },
     "www/runtime-receipt.txt": {
-      "checksum": "9489a75c14dbf3b429639b3ef0d9a733"
+      "checksum": "d5218fd3a20177860ffc1af1bc754ed2"
     },
     "www/styles.css": {
       "checksum": "099c23dfde6b2b6aff8a0219669acda5"
