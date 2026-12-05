@@ -3,7 +3,11 @@
 # completeness (% of the NRCS reference flora NEON detected) into a tiny index
 # the splash picker can colour by, WITHOUT reading 46 bundles at app boot.
 # Writes data/expected/completeness_index.rds = data.frame(site, pct_detected,
-# n_ref, n_overlap, dom_obs, dom_total, status). Observed species come from the
+# n_ref, n_overlap, dom_obs, dom_total, status, n_plots, pct_detected_r10):
+# n_plots is the grain-event plot count behind pct_detected, and
+# pct_detected_r10 the mean share found in 10 of those plots over 200 random
+# 10-plot subsets (completeness_r10(); NA under 10 plots), which the picker map
+# is coloured by because the full share grows with plots. Observed species come from the
 # grain event F (plant-snapshot-v2). status is "ok", or "cropland: no native
 # reference applies" with pct_detected NA where the modal plot NLCD class is
 # cultivatedCrops (reference_applicability()). Re-runnable; run after the
@@ -65,16 +69,23 @@ for (s in sites) {
   if (is.null(b) || is.null(b$occ)) next
   ev <- tryCatch(expected_vs_observed(b$occ, e, auth, ground = b$ground), error = function(err) NULL)
   if (is.null(ev)) next
+  # n_plots: the grain-event plots behind pct_detected; pct_detected_r10: the
+  # mean share found in 10 of them (completeness_r10()), the map colour.
+  r10 <- completeness_r10(b$occ, e, auth, ground = b$ground, site = s)
   rows[[s]] <- data.frame(site = s, pct_detected = ev$overlap_pct,
     n_ref = ev$n_ref, n_overlap = ev$n_overlap,
     dom_obs = ev$dom_obs, dom_total = ev$dom_total,
-    status = ev$applicability$status, stringsAsFactors = FALSE)
-  cat(sprintf("%-5s %s (%d/%d) %s\n", s,
+    status = ev$applicability$status,
+    n_plots = as.integer(r10$n_plots), pct_detected_r10 = r10$pct,
+    stringsAsFactors = FALSE)
+  cat(sprintf("%-5s %s (%d/%d) %s; 10 plots: %s of %d plots\n", s,
               if (is.finite(ev$overlap_pct)) sprintf("%.0f%%", ev$overlap_pct) else "NA",
-              ev$n_overlap, ev$n_ref, ev$applicability$status))
+              ev$n_overlap, ev$n_ref, ev$applicability$status,
+              if (is.finite(r10$pct)) sprintf("%.1f%%", r10$pct) else "NA", r10$n_plots))
 }
 idx <- if (length(rows)) do.call(rbind, rows) else
-  data.frame(site = character(), pct_detected = numeric(), status = character())
+  data.frame(site = character(), pct_detected = numeric(), status = character(),
+             n_plots = integer(), pct_detected_r10 = numeric())
 dir.create(dirname(BUILD_COMPLETENESS_OUT), recursive = TRUE, showWarnings = FALSE)
 saveRDS(idx, BUILD_COMPLETENESS_OUT, compress = "xz")
 cat("\ncompleteness_index.rds:", nrow(idx), "sites with a reference list\n")

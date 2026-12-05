@@ -112,4 +112,41 @@ for (bm in c("Esri.WorldImagery", "Esri.WorldTopoMap")) {
 check(is.null(provider_attribution_middot("CartoDB.Positron")), "provider_attribution_middot: a credit without an em dash was rewritten")
 check(is.null(provider_attribution_middot("No.Such.Provider")), "provider_attribution_middot: an unknown provider did not fall back to NULL")
 
+# 14. sampling effort (2026-12): the site-card headline is species per plot and
+# the total names its plots and year; counts read n/N; the completeness tooltip
+# names the plots; every effort caption ends with the "How this site was
+# sampled" link that fires one priority input.
+check(identical(site_plot_richness_label(72.1), "72.1 species per 400 m² plot"),
+      "site_plot_richness_label: got '%s'", site_plot_richness_label(72.1))
+check(is.null(site_plot_richness_label(NA)), "site_plot_richness_label: NA did not fall back")
+check(identical(site_total_label(203, 33, 2023), "203 species in 33 plots (2023)"),
+      "site_total_label: got '%s'", site_total_label(203, 33, 2023))
+check(identical(site_total_label(5, 1, 2016L), "5 species in 1 plot (2016)"),
+      "site_total_label: one plot reads '%s'", site_total_label(5, 1, 2016L))
+check(identical(site_total_label(NA, 3, 2020), "species count n/a"), "site_total_label: NA richness")
+check(identical(plots_of_label(c(4, NA, 7), c(33, 33, NA)), c("4/33", "n/a", "7")),
+      "plots_of_label: got '%s'", paste(plots_of_label(c(4, NA, 7), c(33, 33, NA)), collapse = ","))
+tt <- completeness_tooltip(52, 33, 2023, 42.9, "ok", colour = TRUE)
+check(identical(tt, paste0("<b>52%</b> of the NRCS reference list found in 33 plots (2023);",
+                           "<br>fewer plots find fewer species.<br>Map colour: <b>43%</b> found in 10 plots.")),
+      "completeness_tooltip: got '%s'", tt)
+check(grepl("Map colour: n/a, under 10 plots surveyed.", completeness_tooltip(60, 8, 2022, NA, "ok", colour = TRUE), fixed = TRUE),
+      "completeness_tooltip: a site under 10 plots shows a colour share")
+check(!grepl("Map colour", completeness_tooltip(52, 33, 2023, 42.9, "ok"), fixed = TRUE),
+      "completeness_tooltip: the colour line shows when the map is not coloured by completeness")
+check(identical(completeness_tooltip(NA, 30, 2023, NA, "cropland: no native reference applies"),
+                "no native reference (cropland)"), "completeness_tooltip: cropland")
+cap <- as.character(effort_caption("Each point is the mean over the same 24 plots."))
+check(grepl("class=\"effort-cap\"", cap, fixed = TRUE) && grepl("How this site was sampled", cap, fixed = TRUE) &&
+        grepl("Shiny.setInputValue(&#39;howSampled&#39;", cap, fixed = TRUE) &&
+        grepl("priority: &#39;event&#39;", cap, fixed = TRUE),
+      "effort_caption: got '%s'", cap)
+check(is.null(effort_caption("")) && is.null(effort_caption(NULL)), "effort_caption: an empty caption drew a line")
+# the boot-time site table carries the new headline for every bundled site
+check(all(c("mean_plot_richness", "grain_year", "pct_detected_r10", "completeness_n_plots") %in% names(site_table)) &&
+        all(is.finite(site_table$mean_plot_richness)) && all(site_table$grain_year >= 2013),
+      "site_table lacks the per-plot headline, its year or the 10-plot completeness")
+check(isTRUE(all.equal(site_table$mean_plot_richness[site_table$site == "STEI"], 72.1)),
+      "site_table: STEI mean species per plot is not 72.1")
+
 cat("ui-contract fixtures: PASS\n")

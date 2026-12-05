@@ -22,7 +22,9 @@ covers plant composition and invasion; the
 
 1. **Pick a place.** Press *Pick a place* to reach the national map. Each dot is a NEON site, sized by the
    number of sampled plots and coloured by introduced cover (or, with *Colour: completeness*, by the share of
-   the reference flora detected). Tap a dot and press **Explore this site →**, or choose a state and site by
+   the NRCS reference list found in 10 plots, so sites compare at equal effort). The site cards, the popup and
+   *About this site* lead with mean species per 400 m² plot, then the site total with its plots and year
+   ("203 species in 33 plots (2023)"). Tap a dot and press **Explore this site →**, or choose a state and site by
    name under the map. Santa Rita Experimental Range (SRER) in Arizona is selected to start.
 
    ![The national site-picker map with the popup for Santa Rita Experimental Range open: 203 species, 9.6% introduced cover, top family Poaceae, and the buttons Explore this site and About this site. The state and site menus below read Arizona and SRER.](assets/step-1-pick-a-site.jpg)
@@ -42,9 +44,12 @@ covers plant composition and invasion; the
    ![The Overview bar chart for SRER: Descurainia pinnata and Eragrostis lehmanniana (the only introduced species in the top 20, in rust) have the most mean relative cover per supported plot in the 2024 bout, followed by Larrea tridentata and Prosopis velutina. Below it, four "story so far" bullets.](assets/step-3-what-covers-the-ground.jpg)
 
 4. **Check introduced plants.** Open **Explore → Native vs Invasive**. The line follows introduced cover
-   through the survey years on the plots surveyed in every year, with NEON's design changes drawn as dashed
-   lines. Below it, the invasive watchlist ranks introduced species by mean 1 m² cover, and the cross-scale
-   chart compares how many plots each one was found in at 1 m² and anywhere in the 400 m² plot.
+   through the survey years on the same plots every year, in one bout. A year with too few plots surveyed is
+   a hollow point and stays out of the line; NEON's lasting design changes are dashed lines and its gaps light
+   bands. *How this site was sampled*, under the chart, lists the plots NEON surveyed each year and the dated
+   notes behind the lines. Below it, the invasive watchlist ranks introduced species by mean 1 m² cover, with
+   the plots each was found in out of the plots surveyed, and the cross-scale chart compares how many plots
+   each one was found in at 1 m² and anywhere in the 400 m² plot.
 
    ![The Native vs Invasive tab for SRER: within a recurrent panel of 30 plots, introduced plants make up 10.8% of relative cover in 2024, down from 15.4% in 2016. Dashed lines mark NEON's 2018 and 2019 design changes and the line is broken at 2019. The invasive watchlist starts with Eragrostis lehmanniana.](assets/step-4-native-vs-invasive.jpg)
 
@@ -120,19 +125,20 @@ system asks for reduced motion.
 | --- | --- | --- |
 | Survey events | Richness, plots and the species-area curve use the latest *full-grain survey*: one year and bout with 1, 10 and 100 m² records. Cover, Hill numbers, Chao2 and the watchlist use the latest complete *1 m² bout*. | Since 2019 NEON surveys the 10 and 100 m² subplots every other year, and the two events are often different years (2023 and 2024 at SRER). Both are named in the hero band, the PDF and every export. |
 | Species (hero) | Distinct species-level names in the full-grain survey across all of the site's plots. Genus-only ("sp.") and ambiguous ("A/B") records are left out. | More plots find more species, so this total is not effort-standardized. Compare sites with mean species per 400 m² plot. |
+| Site cards, map popup, About | Mean species per 400 m² plot in the full-grain survey, then the total with its plots and year, for example "72.1 species per 400 m² plot" and "230 species in 10 plots (2023)" at STEI. | The per-plot mean depends on effort much less than the total, which grows with the plots NEON surveyed (STEI found 311 species in 30 plots in 2021). |
 | Introduced species (hero) | Distinct species-level names with introduced status in the full-grain survey. | The same effort caveat as the species count. |
 | Species-area curve | Mean species per plot at 1 m² (quadrat), 10 m² (subplot including its nested 1 m² quadrat), 100 m² (corner including its nested 10 and 1 m² records) and 400 m² (the whole plot). | Describes how mean richness changes across the measured grains. Its slope or flattening at 400 m² does not reveal total site richness or prove sampling completeness. |
 | Mean cover | A species' summed 1 m² cover in a plot divided by the plot's sampled 1 m² quadrats, then averaged over supported plots, so absence from a sampled quadrat counts as zero. A quadrat holding only a coarse ID or only ground cover still counts as sampled. | Ocular layers overlap, so cover is a relative index, not a percent of ground. A quadrat with no record of any kind cannot be seen in the bundle and stays unknown, not zero. |
 | Introduced cover % | Introduced species' share of summed mean 1 m² cover in the 1 m² bout. One definition serves the hero, the national picker and the plot map, and the share of cover with unknown status is printed beside it. | A relative index, not a percent of ground: a plot at 30% introduced cover has not necessarily lost 30% of its ground to introduced plants. |
 | Nativity | NEON's `nativeStatusCode`: N native, I introduced, anything else unknown. A taxon recorded as both native and introduced at a site counts as unknown and goes to review. | The unknown rate is published so the invasion numbers can be read with that gap in view. |
 | Hill numbers | Effective numbers of species on summed 1 m² cover: q0 = richness, q1 = exp(Shannon), q2 = inverse Simpson. Evenness = q1/q0; below 0.25 the app says a few species dominate the cover. | The weights are ocular cover with overlapping layers, so q1 and q2 are relative measures. |
-| Chao2 | Bias-corrected incidence estimator over the 1 m² quadrats of the 1 m² bout: S_obs + ((m - 1)/m) × Q1(Q1 - 1)/(2(Q2 + 1)), where Q1 and Q2 count species found in exactly one and two quadrats (Chao 1987; Chao & Chiu 2016). Flagged unstable when Q2 < 3. | A lower bound for the 1 m² quadrats only: compare it with the 1 m² count shown beside it, not with the plot-wide species count. No upper bound is estimated, and it does not standardize sites to equal effort or coverage. |
-| Introduced cover over time | One deterministic bout per plot-year. Each year's value is the mean plot-level share over the plots observed in every included year (the recurrent panel), with the panel size shown. | Descriptive registered endpoints, not a trend test. NEON's 2018 and 2019 design changes are drawn on the chart and the line is not joined across 2019. |
-| Watchlist | Introduced species ranked by mean 1 m² cover across supported plots (absence counts as zero), then by the number of plots where each was found. | A transparent reason to review a species first, not a management prescription. |
+| Chao2 | Bias-corrected incidence estimator over the 1 m² quadrats of the 1 m² bout: S_obs + ((m - 1)/m) × Q1(Q1 - 1)/(2(Q2 + 1)), where Q1 and Q2 count species found in exactly one and two quadrats (Chao 1987; Chao & Chiu 2016). Flagged unstable when Q2 < 3. Printed with its support, for example "102 from 93 seen in 59 1 m² quadrats". | A lower bound for the 1 m² quadrats only: compare it with the 1 m² count shown beside it, not with the plot-wide species count. No upper bound is estimated, and it does not standardize sites to equal effort or coverage. |
+| Introduced cover over time | One fixed bout per site for the whole record, the bout with the most plot-years (SRER uses bout 2 every year). A year with fewer plots than max(5, half the site's median plots a year) is drawn hollow and left out; each remaining year's value is the mean plot-level share over the plots observed in every remaining year (the recurrent panel), with the panel size shown. Under 5 such plots there is no trend. | Descriptive registered endpoints, not a trend test. Dashed lines mark NEON's lasting design changes and light bands its gaps; no line crosses a gap, a hollow year or 2019. |
+| Watchlist | Introduced species ranked by mean 1 m² cover across supported plots (absence counts as zero), then by the number of plots where each was found, shown as found/surveyed (25/33). | A transparent reason to review a species first, not a management prescription. |
 | Cross-scale occurrence | For each introduced species, the plots where it was found in 1 m² quadrats against the plots where it appeared anywhere in the 400 m² plot. | A gap can reflect detectability, spatial patchiness or sampling support. It is not a spread estimate. |
-| Reference species detected | Share of the NRCS reference species list (aggregate codes dropped, synonyms collapsed to the accepted USDA symbol) found among the site's species-level records in the full-grain survey. Not reported where the plots' main land-cover class is cultivated crops. | Completeness, never error: NEON samples about 400 m² per plot, while the reference lists a whole ecological site's potential vegetation from one reference point. When 10% or more of records are coarser than species, the share is labelled a floor. |
+| Reference species detected | Share of the NRCS reference species list (aggregate codes dropped, synonyms collapsed to the accepted USDA symbol) found among the site's species-level records in the full-grain survey, with the plots behind it. Not reported where the plots' main land-cover class is cultivated crops. The national map is coloured by the mean share found in 10 of those plots (200 random sets of 10, or every set when there are fewer), because the full share grows with the plots surveyed; a site with under 10 plots is grey. | Completeness, never error: NEON samples about 400 m² per plot, while the reference lists a whole ecological site's potential vegetation from one reference point. When 10% or more of records are coarser than species, the share is labelled a floor. |
 | Reference dominants | Species making up the top 50% of the ecological site's reference production (NRCS air-dry lb/ac at normal precipitation). | An app convention, not an NRCS designation. Forest ecological sites carry no per-species production, so dominants are not ranked there. |
-| Short-record association | Spearman correlation between an annual plant estimate and a complete 12-month context series at lags of 0, 1 or 2 years, with at least 6 matched years. The p-value comes from circular shifts of the plant series over the whole series × lag search (or one series' lags when a single series is chosen). Any verdict other than "no clear pattern" needs p < 0.10 and an absolute r of at least 0.45. | Descriptive only: no fitted line, and never an edge in the NEON Cross-Product Response Atlas. |
+| Short-record association | Spearman correlation between an annual plant estimate (the same fixed bout and recurrent panel, hollow years left out) and a complete 12-month context series at lags of 0, 1 or 2 years, with at least 6 matched years. The p-value comes from circular shifts of the plant series over the whole series × lag search (or one series' lags when a single series is chosen). Any verdict other than "no clear pattern" needs p < 0.10 and an absolute r of at least 0.45. | Descriptive only: no fitted line, and never an edge in the NEON Cross-Product Response Atlas. |
 
 What these numbers do not establish:
 
@@ -161,8 +167,9 @@ The full rules are in the [Science Contract](docs/SCIENCE-CONTRACT.md), with the
   at Dead Lake (DELA) on 2025-12-31 (change log 110614); the app shows both as NEON notices.
 - **Also bundled:** 46 co-located climate and phenology context files (`data/env/`, receipt in
   [docs/ENVIRONMENT-CONTEXT-RECEIPT.md](docs/ENVIRONMENT-CONTEXT-RECEIPT.md)), 34 NRCS reference plant lists
-  with a completeness index (`data/expected/`), the USDA PLANTS nativity authority (`data/authority/`), and
-  NEON's change log for the product (`data/source/`).
+  with a completeness index (`data/expected/`), the USDA PLANTS nativity authority (`data/authority/`),
+  NEON's change log for the product (`data/source/`), and `data/annual_signals.rds`, the annual feed for the
+  Atlas (below).
 - **Cite NEON as:** NEON (National Ecological Observatory Network). Plant presence and percent cover
   (DP1.10058.001), RELEASE-2026. https://doi.org/10.48443/9g4s-hq52. Dataset accessed from
   https://data.neonscience.org. CC BY 4.0.
@@ -177,6 +184,10 @@ The whole-site ZIP (*Download all data*) holds:
 - `ground_cover_all.csv` and `environment_context.csv`;
 - `expected_vs_observed.csv` and `reference_provenance.csv`, when a reference list is bundled;
 - `qc_flags.csv`: every data-quality flag row;
+- `sampling_effort.csv`: plots and 1 m² quadrats surveyed each year in the site's fixed bout, plots surveyed at
+  every grain, and whether the year is in the trends;
+- `sampling_notes.csv`: the dated design changes, gaps and plot cuts for the site, each with its NEON source
+  (also in every chart and table ZIP);
 - `provenance.csv`: source receipt, release DOI, bundle checksum, estimator contract, product and license;
 - `plant_raw_source_SHA256SUMS.txt`: the per-file raw-source checksum inventory;
 - `data_dictionary.csv` (meaning, type, unit, blank meaning and estimand for every column) and `README.txt`.
@@ -219,7 +230,8 @@ Posit Connect Cloud serves the app from `master`, and GitHub Pages serves the co
 - **`refresh-data.yml`** runs every Saturday at 13:17 UTC (06:17 in Arizona) and proceeds only in the first
   week of the month, by Phoenix date. It checks the `NEON_TOKEN` secret against a NEON data endpoint before
   any download, fetches the pinned release in a job with read-only permissions, builds the 46 bundles twice
-  under R 4.5.2 and requires identical bytes, and validates them (`verify_bundle.R`, the release pin, NEON's
+  under R 4.5.2 with the indexes and the Atlas feed and requires identical bytes, and validates them
+  (`verify_bundle.R`, the release pin, NEON's
   change log, the manifest, an offline boot). Only then does one restricted job push the review branch
   `automation/plant-diversity-data-refresh`, and only when plant content changed: receipt or checksum churn
   alone publishes nothing. It warns when it replaces a candidate that was still waiting, and it keeps one
@@ -230,7 +242,8 @@ Posit Connect Cloud serves the app from `master`, and GitHub Pages serves the co
   release newer than the pin. Moving to it is a reviewed change to `R/plant_release.R` plus a full refresh.
 - **`check`** runs on every pull request and every push to `master`, and is the one check a pull request
   has to pass. It parses every R file, runs the science, portability and UI contract tests and the handler
-  and cover checks, compares the search index with a rebuild of the committed bundles, checks the release
+  and cover checks, compares the search index and the Atlas feed with a rebuild of the committed bundles,
+  checks the release
   receipts, runs `verify_bundle.R`, starts the app and loads its first page, and checks `manifest.json`.
   [`ci/README.md`](ci/README.md) explains each step. Before you push, run the same steps with
   `bash ci/local.sh`. If you changed a file the app publishes, run `node ci/manifest.mjs fix`
@@ -248,7 +261,8 @@ More detail: [DEPLOY.md](DEPLOY.md), [docs/BUILD-TEST-HANDOFF.md](docs/BUILD-TES
 global.R                  packages, theme, bundle loaders, constants, the suite registry
 ui.R                      page shell: cover poster, national picker, hero band, tabs
 server.R                  reactive flow and every chart, table, modal and download
-R/plant_helpers.R         survey events, cover, Hill numbers, Chao2, nativity, cross-scale, codebook
+R/plant_helpers.R         survey events, cover, Hill numbers, Chao2, nativity, cross-scale, annual series, codebook
+R/sampling_notes.R        dated design changes, gaps and plot cuts per site (charts, sampling view, PDF, exports)
 R/expected_qc.R           Expected vs Observed and the data-quality flags
 R/env_helpers.R           short-record context: annual series, Spearman scan, circular-shift null
 R/map_picker.R            the national site-picker map
@@ -259,7 +273,9 @@ R/site_metadata.R         site names, states and NEON domains
 R/ui_helpers.R            small markup helpers (labels, receipts, notices, scope chips)
 www/                      suite chrome (styles.css, app.js, pincards.js), plant.css, vendored JS, poster art
 data/sites/               46 per-site bundles, list(occ, ground, meta)
-data/site_index.rds       national picker index
+data/site_index.rds       national picker index (changes only at a refresh)
+data/site_card_index.rds  site-card headline: mean species per plot and its year (scripts/build_site_card_index.R)
+data/annual_signals.rds   annual feed for the Atlas (scripts/build_annual_signals.R, checked against a rebuild by CI)
 data/search_index.rds     network search index (checked against a rebuild by CI)
 data/env/                 46 co-located climate and phenology bundles
 data/expected/            34 NRCS reference lists, completeness index, provenance
@@ -278,9 +294,12 @@ AGENTS.md                 rules for automated contributors
 
 ## The rest of the suite
 
-Each app is built on a different NEON data product. Plant Diversity supplies composition and invasion context;
-its values do not enter the Atlas yet, which waits on an explicit sampled-opportunity ledger, a measured join,
-an independent adapter and old/new parity ([docs/DRIVER-KNOWLEDGE-PACKAGE.md](docs/DRIVER-KNOWLEDGE-PACKAGE.md)).
+Each app is built on a different NEON data product. Plant Diversity supplies composition and invasion context.
+For the Atlas it publishes `data/annual_signals.rds` (suite contract `neon-annual-signals-v1`): per site and
+year, mean species per 1 m² quadrat and the introduced share of 1 m² cover, in the site's fixed bout, with the
+1 m² quadrat-visits behind each value and a `thin` flag for years below the effort floor. The feed is context;
+Driver votes still wait on an explicit sampled-opportunity ledger, a measured join, an independent adapter and
+old/new parity ([docs/DRIVER-KNOWLEDGE-PACKAGE.md](docs/DRIVER-KNOWLEDGE-PACKAGE.md)).
 
 | App | NEON product | Links |
 | --- | --- | --- |

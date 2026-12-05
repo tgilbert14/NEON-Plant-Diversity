@@ -7,10 +7,10 @@
 #
 # A root is a repository root (holding data/sites) or a data directory (holding
 # sites/).  Compared, ignoring row order, attributes and bundle meta stamps:
-#   * per-site occ and ground tables (columns sorted by name, rows sorted on
-#     every column, row names dropped);
+#   * per-site occ, ground and effort tables (columns sorted by name, rows
+#     sorted on every column, row names dropped; a missing effort table is NULL);
 #   * data/site_index.rds values; data/search_index.rds taxa;
-#   * data/expected/completeness_index.rds;
+#   * data/expected/completeness_index.rds; data/annual_signals.rds; data/site_card_index.rds;
 #   * data/source/neon-change-log.json changeLogs.
 # Prints, and writes to $PDE_CONTENT_KEY_OUT when set:
 #   content_changed=true|false
@@ -56,6 +56,7 @@ for (site in intersect(cand_sites, comm_sites)) {
   b <- readRDS(file.path(comm, "sites", paste0(site, ".rds")))
   if (!same(a$occ, b$occ)) changed <- c(changed, sprintf("occ:%s", site))
   if (!same(a$ground, b$ground)) changed <- c(changed, sprintf("ground:%s", site))
+  if (!same(a$effort, b$effort)) changed <- c(changed, sprintf("effort:%s", site))
 }
 
 if (!same(read_or_null(file.path(cand, "site_index.rds")),
@@ -67,6 +68,12 @@ if (!same(taxa_of(file.path(cand, "search_index.rds")), taxa_of(file.path(comm, 
 if (!same(read_or_null(file.path(cand, "expected", "completeness_index.rds")),
           read_or_null(file.path(comm, "expected", "completeness_index.rds"))))
   changed <- c(changed, "completeness_index")
+if (!same(read_or_null(file.path(cand, "annual_signals.rds")),
+          read_or_null(file.path(comm, "annual_signals.rds"))))
+  changed <- c(changed, "annual_signals")
+if (!same(read_or_null(file.path(cand, "site_card_index.rds")),
+          read_or_null(file.path(comm, "site_card_index.rds"))))
+  changed <- c(changed, "site_card_index")
 
 change_logs <- function(dir) {
   path <- file.path(dir, "source", "neon-change-log.json")

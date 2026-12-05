@@ -92,6 +92,7 @@ source("R/site_metadata.R", local = FALSE)
 source("R/source_receipt.R", local = FALSE)
 source("R/plant_release.R", local = FALSE)   # release pin, DOI, citation, NEON change-log notices
 source("R/plant_helpers.R", local = FALSE)
+source("R/sampling_notes.R", local = FALSE)  # SAMPLING_NOTES: dated design changes and gaps per site
 source("R/env_helpers.R",   local = FALSE)   # environment overlays + climate correlation
 source("R/map_picker.R",    local = FALSE)   # reusable national site-picker map
 source("R/expected_qc.R",   local = FALSE)   # expected-vs-observed plant QC (the EcoPlot recipe)
@@ -182,14 +183,27 @@ site_table <- if (length(BUNDLED)) {
   m <- neon_sites[match(BUNDLED, neon_sites$site), ]
   cbind(m, SITE_INDEX[match(m$site, SITE_INDEX$site), c("richness","n_plots","pct_introduced","dominant_family")])
 } else neon_sites[0, ]
+# The site-card headline (2026-12): mean species per 400 m² plot of the grain
+# event and that event's year, from data/site_card_index.rds
+# (scripts/build_site_card_index.R).  Without the file the cards fall back to
+# the total.
+SITE_CARD_INDEX <- tryCatch(readRDS("data/site_card_index.rds"), error = function(e) NULL)
+for (col in c("mean_plot_richness", "grain_year"))
+  site_table[[col]] <- if (nrow(site_table) && col %in% names(SITE_CARD_INDEX))
+    SITE_CARD_INDEX[[col]][match(site_table$site, SITE_CARD_INDEX$site)] else rep(NA_real_, nrow(site_table))
+rm(col)
 
 # completeness scalar (% of the NRCS reference flora detected) for the splash
 # picker's "colour by" toggle, precomputed by scripts/build_completeness_index.R
 # so boot never reads 46 bundles. NA for sites with no bundled reference list.
+# pct_detected_r10 (the share found in 10 plots, completeness_r10()) is what the
+# map colours by; n_plots is the plot count behind pct_detected.
 COMPLETENESS <- tryCatch(readRDS("data/expected/completeness_index.rds"), error = function(e) NULL)
-if (nrow(site_table) && !is.null(COMPLETENESS) && nrow(COMPLETENESS))
-  site_table$pct_detected <- COMPLETENESS$pct_detected[match(site_table$site, COMPLETENESS$site)]
-if (!"pct_detected" %in% names(site_table)) site_table$pct_detected <- NA_real_
+for (col in c("pct_detected", "pct_detected_r10", "n_plots"))
+  site_table[[paste0(if (col == "n_plots") "completeness_" else "", col)]] <-
+    if (nrow(site_table) && !is.null(COMPLETENESS) && nrow(COMPLETENESS) && col %in% names(COMPLETENESS))
+      COMPLETENESS[[col]][match(site_table$site, COMPLETENESS$site)] else rep(NA_real_, nrow(site_table))
+rm(col)
 # applicability status from the rebuilt completeness index (snapshot contract v2):
 # "cropland: no native reference applies" at cultivated-crop sites, where
 # pct_detected is NA by design rather than for want of a reference list.

@@ -466,10 +466,15 @@ jobs:
               PDE_AUTHORITY_RDS="$GITHUB_WORKSPACE/data/authority/plants_lookup.rds" \
               PDE_COMPLETENESS_OUT="$stage/data/expected/completeness_index.rds" \
               Rscript --vanilla scripts/build_completeness_index.R
+            # The Atlas feed: annual signals per site, built by the app's own
+            # functions from the staged bundles (scripts/build_annual_signals.R).
+            PDE_OUTPUT_ROOT="$stage" Rscript --vanilla scripts/build_annual_signals.R
+            # The site-card headline, beside the site index, from the staged bundles.
+            PDE_OUTPUT_ROOT="$stage" Rscript --vanilla scripts/build_site_card_index.R
             PDE_RUNTIME_DATA_ROOT="$stage" \
               PDE_RUNTIME_RECEIPT_OUT="$stage/runtime-receipt.txt" \
               PDE_SKIP_COVER_RECEIPT=1 node scripts/write_release_receipts.mjs
-            (cd "$stage" && find data/sites data/env data/expected data/authority data-sample -name '*.rds' -type f -print0 | sort -z | xargs -0 sha256sum && sha256sum data/site_index.rds data/search_index.rds data/expected/completeness_index.rds runtime-receipt.txt) \
+            (cd "$stage" && find data/sites data/env data/expected data/authority data-sample -name '*.rds' -type f -print0 | sort -z | xargs -0 sha256sum && sha256sum data/site_index.rds data/search_index.rds data/expected/completeness_index.rds data/annual_signals.rds data/site_card_index.rds runtime-receipt.txt) \
               > "$RUNNER_TEMP/plant-$pass.sha256"
           done
           diff -u "$RUNNER_TEMP/plant-first.sha256" "$RUNNER_TEMP/plant-second.sha256"
@@ -535,6 +540,8 @@ jobs:
           cp "$RUNNER_TEMP/plant-stage-first/data-sample/demo.rds" data-sample/demo.rds
           cp "$RUNNER_TEMP/plant-stage-first/data/expected/completeness_index.rds" \
             data/expected/completeness_index.rds
+          cp "$RUNNER_TEMP/plant-stage-first/data/annual_signals.rds" data/annual_signals.rds
+          cp "$RUNNER_TEMP/plant-stage-first/data/site_card_index.rds" data/site_card_index.rds
           cp "$RUNNER_TEMP/plant-stage-first/runtime-receipt.txt" www/runtime-receipt.txt
           Rscript --vanilla scripts/write_manifest.R
           sha256sum manifest.json > "$RUNNER_TEMP/manifest-first.txt"

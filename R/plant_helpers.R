@@ -363,16 +363,61 @@ latest_snapshot <- function(occ) grain_snapshot(occ)
 
 
 # ---------------------------------------------------------------------------
+# annual_fixed_bout(): the ONE bout every annual series uses at a site.
+#
+# NEON surveys some sites twice a year (SRER, JORN and OAES throughout; GRSM in
+# 2016 to 2019; CPER 2013 to 2015; STER 2018; WOOD 2014).  Taking each plot's
+# latest bout mixed the two visits from year to year (SRER 2024 averaged 17
+# plots from bout 1 with 16 from bout 2).  The fixed bout is the one with the
+# most plot-years at 1 m^2 over the whole record (tie -> the later bout).  NA
+# when no 1 m^2 row carries a bout (one unspecified bout).
+# ---------------------------------------------------------------------------
+.bout_key <- function(b) {
+  b <- trimws(as.character(b))
+  b[!is.na(b) & !nzchar(b)] <- NA_character_
+  nums <- suppressWarnings(as.numeric(b[!is.na(b)]))
+  if (length(nums) && all(is.finite(nums))) {
+    out <- rep(NA_character_, length(b)); out[!is.na(b)] <- as.character(nums); out
+  } else b
+}
+
+annual_fixed_bout <- function(occ) {
+  if (is.null(occ) || !nrow(occ) || !all(c("plotID", "year") %in% names(occ)) ||
+      !("bout" %in% names(occ))) return(NA_character_)
+  s1 <- if ("scale" %in% names(occ)) .scale_num(occ$scale) %in% 1 else rep(TRUE, nrow(occ))
+  key <- .bout_key(occ$bout)
+  ok <- s1 & !is.na(occ$plotID) & !is.na(key) & !is.na(occ$year)
+  if (!any(ok)) return(NA_character_)
+  py <- unique(data.frame(p = as.character(occ$plotID[ok]), y = occ$year[ok],
+                          k = key[ok], stringsAsFactors = FALSE))
+  n <- table(py$k)
+  vals <- names(n)
+  nums <- suppressWarnings(as.numeric(vals))
+  rank <- if (all(is.finite(nums))) rank(nums) else match(vals, sort(vals, method = "radix"))
+  vals[order(-as.integer(n), -rank)][1L]
+}
+
+# One line naming the fixed bout, for captions and notes.  NULL at a site that
+# NEON surveys once a year (nothing to explain).
+annual_bout_line <- function(fixed_bout, n_bouts) {
+  if (is.null(fixed_bout) || is.na(fixed_bout) || is.null(n_bouts) || n_bouts < 2L) return(NULL)
+  sprintf("Bout %s only: NEON surveys this site twice in some years, and every year here uses its bout %s visit.",
+          fixed_bout, fixed_bout)
+}
+
+# ---------------------------------------------------------------------------
 # snapshot_by_plot_year(): keep one deterministic bout for each plot-year.
 #
 # Bout is part of the sampling event.  Pooling spring and monsoon bouts makes a
 # plot look richer and more heavily sampled than it was at either visit.  When
 # bouts are numeric we select the greatest numeric value; otherwise we select
 # the last value in locale-independent byte order.  An all-missing bout is one
-# valid (unspecified) event and is retained.  The attached support table is an
-# audit trail, not an input to the estimators.
+# valid (unspecified) event and is retained.  With `bout` given (the site's
+# annual_fixed_bout()), every plot-year keeps only that bout, and a plot-year
+# without it is dropped and listed in attr "bout_dropped".  The attached support
+# table is an audit trail, not an input to the estimators.
 # ---------------------------------------------------------------------------
-snapshot_by_plot_year <- function(occ, years = NULL) {
+snapshot_by_plot_year <- function(occ, years = NULL, bout = NULL) {
   if (is.null(occ) || !nrow(occ)) return(occ)
   needed <- c("plotID", "year")
   if (!all(needed %in% names(occ)))
@@ -381,6 +426,9 @@ snapshot_by_plot_year <- function(occ, years = NULL) {
   d <- occ
   if (!is.null(years)) d <- d[d$year %in% years, , drop = FALSE]
   if (!nrow(d)) return(d)
+  fixed <- !is.null(bout) && length(bout) == 1L && !is.na(bout)
+  fixed_key <- if (fixed) .bout_key(bout) else NA_character_
+  row_key <- if (fixed && "bout" %in% names(d)) .bout_key(d$bout) else NULL
 
   # A text key deliberately retains NA years as their own auditable group.
   yr_key <- ifelse(is.na(d$year), "<NA>", as.character(d$year))
@@ -388,13 +436,25 @@ snapshot_by_plot_year <- function(occ, years = NULL) {
   groups <- split(seq_len(nrow(d)), gp, drop = TRUE)
   keep <- rep(FALSE, nrow(d))
   support <- vector("list", length(groups))
+  dropped <- vector("list", length(groups))
 
   for (i in seq_along(groups)) {
     ix <- groups[[i]]
     b <- if ("bout" %in% names(d)) as.character(d$bout[ix]) else rep(NA_character_, length(ix))
     usable <- !is.na(b) & nzchar(trimws(b))
     selected <- NA_character_
-    if (any(usable)) {
+    if (fixed) {
+      hit <- !is.null(row_key) & !is.na(row_key[ix]) & row_key[ix] == fixed_key
+      if (!any(hit)) {
+        dropped[[i]] <- data.frame(
+          plotID = as.character(d$plotID[ix[1]]), year = d$year[ix[1]],
+          bouts_observed = paste(sort(unique(trimws(b[usable])), method = "radix"), collapse = ";"),
+          stringsAsFactors = FALSE)
+        next
+      }
+      keep[ix[hit]] <- TRUE
+      selected <- fixed_key
+    } else if (any(usable)) {
       vals <- unique(trimws(b[usable]))
       nums <- suppressWarnings(as.numeric(vals))
       select_rows <- if (all(is.finite(nums))) {
@@ -419,7 +479,14 @@ snapshot_by_plot_year <- function(occ, years = NULL) {
   }
 
   out <- d[keep, , drop = FALSE]
-  attr(out, "snapshot_support") <- do.call(rbind, support)
+  attr(out, "snapshot_support") <- do.call(rbind, support[!vapply(support, is.null, logical(1))])
+  if (fixed) {
+    attr(out, "fixed_bout") <- fixed_key
+    dr <- dropped[!vapply(dropped, is.null, logical(1))]
+    attr(out, "bout_dropped") <- if (length(dr)) do.call(rbind, dr) else
+      data.frame(plotID = character(), year = numeric(), bouts_observed = character(),
+                 stringsAsFactors = FALSE)
+  }
   out
 }
 
@@ -624,9 +691,12 @@ plot_summary <- function(grain, cover = NULL, year = NULL) {
   u[!duplicated(u), , drop = FALSE]
 }
 
-annual_plant_metrics <- function(occ, ground = NULL) {
-  py <- snapshot_by_plot_year(occ)
+annual_plant_metrics <- function(occ, ground = NULL, bout = annual_fixed_bout(occ)) {
+  py <- snapshot_by_plot_year(occ, bout = bout)
   if (is.null(py) || !nrow(py)) return(NULL)
+  n_bouts <- if ("bout" %in% names(occ)) {
+    k <- .bout_key(occ$bout[.scale_num(occ$scale) %in% 1]); length(unique(k[!is.na(k)]))
+  } else 0L
   units_all <- .plot_year_units(py, ground)
   d <- resolve_nativity_records(species_level_only(py))
   if (is.null(d) || !nrow(d)) return(NULL)
@@ -692,84 +762,165 @@ annual_plant_metrics <- function(occ, ground = NULL) {
   if (is.null(out) || !nrow(out)) return(NULL)
   rownames(out) <- NULL
   attr(out, "estimand") <- paste(
-    "plot-year response after one deterministic bout per plot-year;",
+    "plot-year response after one fixed bout per site (annual_fixed_bout());",
     "richness, n_native and n_introduced are mean 1 m^2 subplot richness per plot",
     "(the annually surveyed grain), cover is the 1 m^2 relative cover index over the",
     "selected bout's sampled 1 m^2 units (occurrence rows of any rank plus ground cover)")
+  attr(out, "fixed_bout") <- if (is.null(bout) || !length(bout) || is.na(bout)) NA_character_ else .bout_key(bout)
+  attr(out, "n_bouts") <- as.integer(n_bouts)
+  attr(out, "bout_dropped") <- attr(py, "bout_dropped", exact = TRUE)
   out
 }
 
-# Registered NEON DP1.10058.001 design changes that break a time series.  Trend
-# charts mark them and never draw one line across 2019.
-PLANT_DESIGN_BREAKS <- data.frame(
-  year = c(2018, 2019, 2026),
-  label = c("half-plot design (changeLog 16203)",
-            "6 subplots; 10/100 m² biennial (16207)",
-            "plant diversity sampling suspended (110012)"),
-  source = c("NEON DP1.10058.001 issue log 16203",
-             "NEON DP1.10058.001 issue log 16204/16207",
-             "NEON DP1.10058.001 issue log 110012"),
-  stringsAsFactors = FALSE)
+# ---------------------------------------------------------------------------
+# The effort floor (D1).  A site-year counts toward a trend only when at least
+# max(5, half the site's median plots per year) plots were surveyed in the
+# fixed bout.  NEON surveyed 1 to 5 plots in start-up years (BARR, BONA and TOOL
+# 2016 = 1), few in 2020 (COVID) and about 10 at some 15 sites in 2021 to 2024;
+# one such year used to shrink the recurrent panel to 1 to 4 plots at 17 sites.
+# annual_plot_effort() is the ONE effort table: the trend, the "How this site
+# was sampled" view and data/annual_signals.rds all read it.  `pm` is an
+# annual_plant_metrics() result.  n_quadrats = sampled 1 m^2 quadrat-visits.
+# ---------------------------------------------------------------------------
+ANNUAL_MIN_PLOTS <- 5L
+ANNUAL_UNAVAILABLE_TXT <- "Annual trend unavailable: too few plots were surveyed in every year."
 
-# plotly layout pieces for the design breaks inside [min(years), max(years) + 1]:
-# dashed vertical lines between survey years plus small top labels.  Returns
-# list(shapes = list(...), annotations = list(...)); both empty when none apply.
-design_break_shapes <- function(years, dark = FALSE) {
-  yrs <- suppressWarnings(as.numeric(years)); yrs <- yrs[is.finite(yrs)]
-  empty <- list(shapes = list(), annotations = list())
-  if (!length(yrs)) return(empty)
-  b <- PLANT_DESIGN_BREAKS[PLANT_DESIGN_BREAKS$year >= min(yrs) &
-                             PLANT_DESIGN_BREAKS$year <= max(yrs) + 1, , drop = FALSE]
-  if (!nrow(b)) return(empty)
-  col <- if (dark) "rgba(214,226,214,0.6)" else "rgba(70,80,70,0.55)"
-  txt <- if (dark) "#cfd8cf" else "#4a554a"
-  x <- b$year - 0.5
-  # Breaks a year or two apart (2018, 2019) printed their labels over each
-  # other; a label whose neighbour sits on the lower row moves up one row.
-  row <- integer(length(x))
-  for (i in seq_along(x)[-1]) if (x[i] - x[i - 1] < 4 && row[i - 1] == 0L) row[i] <- 1L
-  list(
-    shapes = lapply(x, function(v) list(
-      type = "line", xref = "x", yref = "paper", x0 = v, x1 = v, y0 = 0, y1 = 1,
-      line = list(color = col, width = 1, dash = "dash"), layer = "below")),
-    annotations = lapply(seq_along(x), function(i) list(
-      x = x[i], y = 1, xref = "x", yref = "paper", text = b$label[i],
-      showarrow = FALSE, xanchor = "left", yanchor = "bottom", textangle = 0,
-      yshift = 13 * row[i], font = list(size = 9, color = txt))))
+annual_floor_note <- function(year, n_plots)
+  sprintf("%s: %d %s surveyed, below this site's effort floor; not in the trend panel.",
+          format(year, scientific = FALSE), as.integer(n_plots),
+          ifelse(as.integer(n_plots) == 1L, "plot", "plots"))
+
+annual_plot_effort <- function(pm, min_plots = ANNUAL_MIN_PLOTS) {
+  if (is.null(pm) || !nrow(pm)) return(NULL)
+  yrs <- sort(unique(pm$year[!is.na(pm$year)]))
+  if (!length(yrs)) return(NULL)
+  n_plots <- vapply(yrs, function(y) length(unique(pm$plotID[pm$year %in% y])), integer(1))
+  n_quad <- vapply(yrs, function(y) sum(pm$n_sampling_units[pm$year %in% y], na.rm = TRUE), numeric(1))
+  med <- stats::median(n_plots)
+  floor_plots <- max(as.numeric(min_plots), 0.5 * med)
+  thin <- n_plots < floor_plots
+  out <- data.frame(year = yrs, n_plots = n_plots, n_quadrats = as.integer(n_quad),
+                    thin = thin,
+                    note = ifelse(thin, annual_floor_note(yrs, n_plots), NA_character_),
+                    stringsAsFactors = FALSE)
+  attr(out, "floor") <- floor_plots
+  attr(out, "median_plots") <- med
+  attr(out, "fixed_bout") <- attr(pm, "fixed_bout", exact = TRUE) %||% NA_character_
+  attr(out, "n_bouts") <- attr(pm, "n_bouts", exact = TRUE) %||% NA_integer_
+  out
+}
+
+# ---------------------------------------------------------------------------
+# The annual series of one plot-level response (richness, pct_introduced,
+# total_cover, n_native, n_introduced).  Years below the effort floor are left
+# out before the recurrent panel is built; the panel is the plots with the
+# response in every remaining year.  A panel under 5 plots is no trend at all
+# (attr "unavailable").  Every year still gets a row: in_panel = TRUE rows are
+# the trend (mean over the panel); in_panel = FALSE rows are the year's mean over
+# every plot surveyed that year, drawn hollow and never used in a trend,
+# correlation or ranking, with the reason in `note`.  Pass `pm` to reuse one
+# annual_plant_metrics() result across responses.
+# ---------------------------------------------------------------------------
+balanced_plant_metric_series <- function(occ, metric = "richness", ground = NULL, pm = NULL) {
+  pm <- pm %||% annual_plant_metrics(occ, ground = ground)
+  if (is.null(pm) || !nrow(pm) || !(metric %in% names(pm))) return(NULL)
+  eff <- annual_plot_effort(pm)
+  if (is.null(eff) || !nrow(eff)) return(NULL)
+  included <- eff$year[!eff$thin]
+
+  val <- suppressWarnings(as.numeric(pm[[metric]]))
+  good <- is.finite(val)
+  support <- pm[good & pm$year %in% included, c("plotID", "year"), drop = FALSE]
+  panel <- if (length(included) && nrow(support))
+    names(which(vapply(split(support$year, support$plotID),
+                       function(z) length(unique(z)) == length(included), logical(1)))) else character()
+  unavailable <- length(panel) < ANNUAL_MIN_PLOTS
+  if (unavailable) panel <- character()
+
+  rows <- lapply(seq_len(nrow(eff)), function(i) {
+    y <- eff$year[i]
+    in_panel <- !unavailable && !eff$thin[i]
+    keep <- good & pm$year %in% y & (if (in_panel) pm$plotID %in% panel else TRUE)
+    x <- pm[keep, , drop = FALSE]
+    bouts <- sort(unique(x$selected_bout[!is.na(x$selected_bout)]), method = "radix")
+    data.frame(
+      year = y, value = if (nrow(x)) mean(val[keep]) else NA_real_, n_plots = nrow(x),
+      n_sampling_units = sum(x$n_sampling_units, na.rm = TRUE),
+      selected_bouts = if (length(bouts)) paste(bouts, collapse = ";") else NA_character_,
+      in_panel = in_panel, n_plots_surveyed = eff$n_plots[i],
+      note = if (eff$thin[i]) eff$note[i] else NA_character_,
+      stringsAsFactors = FALSE)
+  })
+  out <- do.call(rbind, rows)
+  out <- out[out$n_plots > 0, , drop = FALSE]
+  rownames(out) <- NULL
+  attr(out, "panel_plotIDs") <- sort(panel, method = "radix")
+  attr(out, "estimand") <- sprintf(
+    "mean plot-level %s over the plots observed in every year that passes the effort floor", metric)
+  attr(out, "effort") <- eff
+  attr(out, "floor") <- attr(eff, "floor", exact = TRUE)
+  attr(out, "fixed_bout") <- attr(eff, "fixed_bout", exact = TRUE)
+  attr(out, "n_bouts") <- attr(eff, "n_bouts", exact = TRUE)
+  attr(out, "unavailable") <- if (unavailable) ANNUAL_UNAVAILABLE_TXT else NULL
+  out
+}
+
+# Segments of a trend line: a new segment starts at every year that does not
+# follow the previous drawn year directly (a thin or missing year in between)
+# and at 2019, NEON's subplot redesign, so no line crosses a gap or the redesign.
+trend_segments <- function(years, breaks = 2019) {
+  y <- suppressWarnings(as.numeric(years))
+  if (!length(y)) return(integer())
+  o <- order(y); ys <- y[o]
+  new_seg <- c(TRUE, diff(ys) > 1 | vapply(seq_along(ys)[-1], function(i)
+    any(ys[i - 1] < breaks & ys[i] >= breaks), logical(1)))
+  seg <- cumsum(new_seg)
+  out <- integer(length(y)); out[o] <- seg; out
+}
+
+# ---------------------------------------------------------------------------
+# The effort table behind "How this site was sampled" and sampling_effort.csv:
+# one row per year with any record.  n_plots and n_quadrats are the fixed
+# bout's 1 m^2 survey, the effort behind every annual value; n_plots_all_grains
+# counts plots with 1, 10 and 100 m^2 rows in the year's best full-grain bout,
+# the effort behind a species total; in_trend is FALSE for a year below the
+# effort floor or without a fixed-bout survey, and `note` says why.
+# ---------------------------------------------------------------------------
+site_effort_table <- function(occ, ground = NULL, pm = NULL) {
+  if (is.null(occ) || !nrow(occ)) return(NULL)
+  pm <- pm %||% annual_plant_metrics(occ, ground = ground)
+  eff <- annual_plot_effort(pm)
+  ev <- site_events(occ)
+  yrs <- sort(unique(c(if (!is.null(eff)) eff$year, ev$year[ev$n_plots_1m > 0 | ev$n_plots_full > 0])))
+  if (!length(yrs)) return(NULL)
+  fb <- if (!is.null(eff)) attr(eff, "fixed_bout", exact = TRUE) else NA_character_
+  i <- if (!is.null(eff)) match(yrs, eff$year) else rep(NA_integer_, length(yrs))
+  full <- vapply(yrs, function(y) {
+    v <- ev$n_plots_full[ev$year %in% y]; if (length(v)) as.integer(max(v)) else 0L }, integer(1))
+  thin <- if (!is.null(eff)) eff$thin[i] else rep(NA, length(yrs))
+  note <- if (!is.null(eff)) eff$note[i] else rep(NA_character_, length(yrs))
+  missing_bout <- is.na(i)
+  note[missing_bout] <- if (!is.na(fb))
+    sprintf("%s: no bout %s survey; not in the trend panel.", yrs[missing_bout], fb) else
+    sprintf("%s: no 1 m² survey; not in the trend panel.", yrs[missing_bout])
+  out <- data.frame(
+    year = yrs,
+    n_plots = ifelse(missing_bout, 0L, if (!is.null(eff)) eff$n_plots[i] else 0L),
+    n_quadrats = ifelse(missing_bout, 0L, if (!is.null(eff)) eff$n_quadrats[i] else 0L),
+    n_plots_all_grains = full,
+    in_trend = !missing_bout & !(thin %in% TRUE),
+    note = note, stringsAsFactors = FALSE)
+  attr(out, "floor") <- if (!is.null(eff)) attr(eff, "floor", exact = TRUE) else NA_real_
+  attr(out, "median_plots") <- if (!is.null(eff)) attr(eff, "median_plots", exact = TRUE) else NA_real_
+  attr(out, "fixed_bout") <- fb
+  attr(out, "n_bouts") <- if (!is.null(eff)) attr(eff, "n_bouts", exact = TRUE) else NA_integer_
+  out
 }
 
 # Segment key for drawing a trend as separate pre-/post-2019 traces.
 design_segment <- function(years, at = 2019) {
   y <- suppressWarnings(as.numeric(years))
   ifelse(is.finite(y) & y >= at, paste0(at, " onward"), paste0("before ", at))
-}
-
-balanced_plant_metric_series <- function(occ, metric = "richness", ground = NULL) {
-  pm <- annual_plant_metrics(occ, ground = ground)
-  if (is.null(pm) || !nrow(pm) || !(metric %in% names(pm))) return(NULL)
-  yrs <- sort(unique(pm$year[!is.na(pm$year)]))
-  if (!length(yrs)) return(NULL)
-
-  good <- is.finite(suppressWarnings(as.numeric(pm[[metric]])))
-  support <- pm[good, c("plotID", "year"), drop = FALSE]
-  panel <- names(which(vapply(split(support$year, support$plotID),
-                              function(z) length(unique(z)) == length(yrs), logical(1))))
-  if (!length(panel)) return(NULL)
-  pp <- pm[pm$plotID %in% panel & good, , drop = FALSE]
-
-  rows <- lapply(yrs, function(y) {
-    x <- pp[pp$year == y, , drop = FALSE]
-    bouts <- sort(unique(x$selected_bout[!is.na(x$selected_bout)]), method = "radix")
-    data.frame(
-      year = y, value = mean(as.numeric(x[[metric]])), n_plots = nrow(x),
-      n_sampling_units = sum(x$n_sampling_units, na.rm = TRUE),
-      selected_bouts = if (length(bouts)) paste(bouts, collapse = ";") else NA_character_,
-      stringsAsFactors = FALSE)
-  })
-  out <- do.call(rbind, rows)
-  attr(out, "panel_plotIDs") <- sort(panel, method = "radix")
-  attr(out, "estimand") <- sprintf("mean plot-level %s over plots observed in every included year", metric)
-  out
 }
 
 # ---------------------------------------------------------------------------
@@ -903,27 +1054,192 @@ chao2 <- function(occ, year = NULL) {
 # Native vs Invasive — the first-class plant lens.
 # ---------------------------------------------------------------------------
 # site-level: introduced cover share, introduced richness, unknown rate, by year
-native_trend <- function(occ, ground = NULL) {
-  pct <- balanced_plant_metric_series(occ, "pct_introduced", ground = ground)
+native_trend <- function(occ, ground = NULL, pm = NULL) {
+  metrics <- pm %||% annual_plant_metrics(occ, ground = ground)
+  pct <- balanced_plant_metric_series(occ, "pct_introduced", ground = ground, pm = metrics)
   if (is.null(pct)) return(NULL)
   panel <- attr(pct, "panel_plotIDs")
-  metrics <- annual_plant_metrics(occ, ground = ground)
-  metrics <- metrics[
-    metrics$plotID %in% panel & metrics$year %in% pct$year &
-      is.finite(metrics$pct_introduced), , drop = FALSE]
-  out <- pct[, c("year", "value", "n_plots", "n_sampling_units", "selected_bouts"), drop = FALSE]
+  metrics <- metrics[metrics$year %in% pct$year & is.finite(metrics$pct_introduced), , drop = FALSE]
+  out <- pct[, c("year", "value", "n_plots", "n_sampling_units", "selected_bouts",
+                 "in_panel", "note"), drop = FALSE]
   names(out)[names(out) == "value"] <- "pct_introduced"
-  panel_mean <- function(column, year) {
-    values <- metrics[[column]][metrics$year == year]
+  # the same plots as the year's pct_introduced point: the panel in a trend
+  # year, every plot surveyed in a year below the effort floor
+  year_mean <- function(column, year, in_panel) {
+    use <- metrics$year == year & (if (in_panel) metrics$plotID %in% panel else TRUE)
+    values <- metrics[[column]][use]
     if (length(values) && all(is.finite(values))) mean(values) else NA_real_
   }
-  out$n_introduced <- vapply(out$year, function(year) panel_mean("n_introduced", year), numeric(1))
-  out$n_native <- vapply(out$year, function(year) panel_mean("n_native", year), numeric(1))
+  out$n_introduced <- mapply(year_mean, "n_introduced", out$year, out$in_panel)
+  out$n_native <- mapply(year_mean, "n_native", out$year, out$in_panel)
   out$n_introduced <- round(out$n_introduced, 1)
   out$n_native <- round(out$n_native, 1)
   out$pct_introduced <- round(out$pct_introduced, 1)
-  out[order(out$year), c("year", "pct_introduced", "n_introduced", "n_native",
-                         "n_plots", "n_sampling_units", "selected_bouts")]
+  res <- out[order(out$year), c("year", "pct_introduced", "n_introduced", "n_native",
+                                "n_plots", "n_sampling_units", "selected_bouts",
+                                "in_panel", "note")]
+  rownames(res) <- NULL
+  for (a in c("panel_plotIDs", "effort", "floor", "fixed_bout", "n_bouts", "unavailable"))
+    attr(res, a) <- attr(pct, a, exact = TRUE)
+  res
+}
+
+# ---------------------------------------------------------------------------
+# One data/site_index.rds row from a site bundle (scripts/bundle_plant_data.R,
+# the producer).  richness / n_plots / dominant_family come from the grain
+# event F, pct_introduced from the cover event Q.
+# ---------------------------------------------------------------------------
+site_index_row <- function(site, bundle) {
+  ss <- site_snapshot(bundle$occ, ground = bundle$ground)
+  snapshot <- ss$grain
+  species <- species_level_only(snapshot)
+  families <- sort(table(species$family[!is.na(species$family)]), decreasing = TRUE)
+  top_family <- if (length(families)) names(families)[1L] else NA_character_
+  data.frame(
+    site = site,
+    richness = length(unique(species$scientificName)),
+    n_plots = length(unique(snapshot$plotID)),
+    pct_introduced = site_invasion(ss$cover),
+    dominant_family = top_family,
+    lat = bundle$meta$lat,
+    lng = bundle$meta$lng,
+    stringsAsFactors = FALSE
+  )
+}
+
+# ---------------------------------------------------------------------------
+# One data/site_card_index.rds row: the site-card headline and its year (D3).
+# mean_plot_richness is species per 400 m^2 plot of the grain event, unrounded:
+# the site total depends on how many plots NEON surveyed, the per-plot mean
+# much less.  It lives beside site_index.rds, not in it, so the source-family
+# index changes only at a refresh (scripts/build_site_card_index.R).
+# ---------------------------------------------------------------------------
+site_card_row <- function(site, bundle) {
+  snapshot <- site_snapshot(bundle$occ, ground = bundle$ground)$grain
+  species <- species_level_only(snapshot)
+  # every plot of the event counts, a plot with no species-level record as 0
+  # (the independent oracle in scripts/review_refresh_candidate.R does the same)
+  plots <- unique(as.character(snapshot$plotID))
+  per_plot <- vapply(plots, function(p)
+    length(unique(species$scientificName[as.character(species$plotID) == p])), integer(1))
+  gev <- attr(snapshot, "event", exact = TRUE)
+  data.frame(
+    site = site,
+    mean_plot_richness = if (length(plots)) mean(per_plot) else NA_real_,
+    grain_year = if (is.null(gev)) NA_integer_ else as.integer(gev$year),
+    stringsAsFactors = FALSE
+  )
+}
+
+# ---------------------------------------------------------------------------
+# The annual signals this app hands the Cross-Product Response Atlas
+# (data/annual_signals.rds, contract "neon-annual-signals-v1", built by
+# scripts/build_annual_signals.R).  Long format: one row per site, year and
+# signal, columns site, year, signal, value, unit, effort, effort_unit, thin,
+# note.  Each value is the mean over EVERY plot surveyed that year in the
+# site's fixed bout (not the app's recurrent panel, which moves whenever a year
+# is added); `effort` is the 1 m^2 quadrat-visits on those plots.  A year below
+# the app's effort floor keeps its value and is marked thin = TRUE with the
+# reason in `note`.  annual_plant_metrics() and annual_plot_effort() are the
+# app's own functions, so the app and the Atlas cannot disagree on the bout,
+# the plots or the floor.  Values are rounded to 6 decimals so a Linux and a
+# macOS build give an identical object; nothing in the file carries a build
+# date or time.
+# ---------------------------------------------------------------------------
+ANNUAL_SIGNALS_CONTRACT <- "neon-annual-signals-v1"
+ANNUAL_SIGNAL_UNITS <- c(
+  plant_richness_m2 = "species per 1 m² quadrat (mean per plot)",
+  plant_intro_pct = "% of relative cover introduced (mean per plot)")
+ANNUAL_SIGNAL_DEFINITIONS <- c(
+  plant_richness_m2 = paste(
+    "Mean number of plant species per 1 m² quadrat, averaged within each plot and then",
+    "over every plot NEON surveyed that year in the site's fixed bout."),
+  plant_intro_pct = paste(
+    "Introduced species' share of summed 1 m² relative cover, as a mean per plot over",
+    "the same plots and quadrats."))
+ANNUAL_SIGNALS_THIN_RULE <- paste(
+  "A site-year is thin when NEON surveyed fewer than max(5, half the site's median plots",
+  "per year) plots in the site's fixed bout, the bout with the most plot-years at that site.")
+
+plant_annual_signals <- function(site, occ, ground = NULL, pm = NULL) {
+  empty <- data.frame(site = character(), year = integer(), signal = character(),
+                      value = numeric(), unit = character(), effort = numeric(),
+                      effort_unit = character(), thin = logical(), note = character(),
+                      stringsAsFactors = FALSE)
+  pm <- pm %||% annual_plant_metrics(occ, ground = ground)
+  eff <- annual_plot_effort(pm)
+  if (is.null(eff) || !nrow(eff)) return(empty)
+  fb <- attr(eff, "fixed_bout", exact = TRUE)
+  nb <- attr(eff, "n_bouts", exact = TRUE) %||% 0L
+  bout_txt <- if (is.na(fb)) "bout not recorded" else if (nb >= 2L)
+    sprintf("bout %s only (NEON surveys this site twice in some years)", fb) else sprintf("bout %s", fb)
+  floor_plots <- attr(eff, "floor", exact = TRUE)
+  rows <- list()
+  for (i in seq_len(nrow(eff))) {
+    y <- eff$year[i]
+    for (sig in names(ANNUAL_SIGNAL_UNITS)) {
+      col <- if (sig == "plant_richness_m2") "richness" else "pct_introduced"
+      v <- suppressWarnings(as.numeric(pm[[col]]))
+      use <- pm$year %in% y & is.finite(v)
+      if (!any(use)) next
+      n <- sum(use)
+      note <- if (eff$thin[i])
+        sprintf("%d %s surveyed, below this site's floor of %s plots; %s.", eff$n_plots[i],
+                if (eff$n_plots[i] == 1L) "plot" else "plots", format(floor_plots, trim = TRUE), bout_txt)
+      else sprintf("%d %s; %s.", n, if (n == 1L) "plot" else "plots", bout_txt)
+      rows[[length(rows) + 1L]] <- data.frame(
+        site = site, year = as.integer(y), signal = sig, value = round(mean(v[use]), 6),
+        unit = unname(ANNUAL_SIGNAL_UNITS[[sig]]),
+        effort = as.numeric(sum(pm$n_sampling_units[use], na.rm = TRUE)),
+        effort_unit = "1 m² quadrat-visits", thin = isTRUE(eff$thin[i]), note = note,
+        stringsAsFactors = FALSE)
+    }
+  }
+  if (!length(rows)) return(empty)
+  out <- do.call(rbind, rows)
+  out <- out[order(out$year, out$signal, method = "radix"), , drop = FALSE]
+  rownames(out) <- NULL
+  out
+}
+
+# The usual calendar month of a site's fixed-bout survey: the most common end
+# month of its 1 m^2 plot visits (ties -> the earlier month), from the bundle's
+# per-visit `effort` table, which the producer writes from the 2026-12 refresh
+# on.  NA_integer_ for a bundle without that table: the occurrence rows carry
+# a year and a bout number but no date.
+plant_survey_month <- function(bundle, bout = annual_fixed_bout(bundle$occ)) {
+  e <- bundle$effort
+  if (!is.data.frame(e) || !nrow(e) || is.null(bout) || is.na(bout) ||
+      !all(c("bout", "scale", "end_month", "n_subplots", "n_subplots_impractical") %in% names(e)))
+    return(NA_integer_)
+  keep <- e$scale %in% 1L & .bout_key(e$bout) %in% bout & !is.na(e$end_month) &
+    e$n_subplots_impractical < e$n_subplots
+  m <- suppressWarnings(as.integer(substr(e$end_month[keep], 6L, 7L)))
+  m <- m[!is.na(m) & m >= 1L & m <= 12L]
+  if (!length(m)) return(NA_integer_)
+  tab <- table(m)
+  as.integer(names(tab)[which.max(tab)])
+}
+
+# The whole feed from a named list of site bundles: rows ordered by site, year
+# and signal, and the contract's attributes (no build date or time).
+plant_annual_signals_feed <- function(bundles, release, pm = NULL) {
+  sites <- sort(names(bundles), method = "radix")
+  rows <- lapply(sites, function(site)
+    plant_annual_signals(site, bundles[[site]]$occ, bundles[[site]]$ground, pm = pm[[site]]))
+  feed <- do.call(rbind, rows)
+  feed <- feed[order(feed$site, feed$year, feed$signal, method = "radix"), , drop = FALSE]
+  rownames(feed) <- NULL
+  attr(feed, "contract") <- ANNUAL_SIGNALS_CONTRACT
+  attr(feed, "product") <- "DP1.10058.001"
+  attr(feed, "release") <- as.character(release)
+  # year precision: the bundle records a survey year and bout, not a date
+  attr(feed, "data_through") <- if (nrow(feed)) as.character(max(feed$year)) else NA_character_
+  attr(feed, "thin_rule") <- ANNUAL_SIGNALS_THIN_RULE
+  attr(feed, "signals") <- ANNUAL_SIGNAL_DEFINITIONS
+  attr(feed, "survey_month") <- stats::setNames(
+    vapply(sites, function(site) plant_survey_month(bundles[[site]]), integer(1)), sites)
+  feed
 }
 
 # the invasive watchlist: introduced species ranked by mean 1 m^2 cover + ubiquity
@@ -1372,7 +1688,24 @@ short_plot <- function(p) sub("^[A-Z]{4}_", "", as.character(p))
   matched_years        = "number of year-matched points behind the correlation",
   permutation_p        = "circular-shift p over the active registered search scope (full series × lag screen for Best; selected-series lag screen otherwise)",
   lag_search_p         = "per-driver circular-shift p corrected across that driver's registered 0–2 year lag screen",
-  permutation_scope    = "human-readable search family corrected by the reported circular-shift p")
+  permutation_scope    = "human-readable search family corrected by the reported circular-shift p",
+  plots_in_panel       = "plots behind the annual plant value: the recurrent panel surveyed in every year above the effort floor",
+  quadrats_1m2         = "1 m^2 quadrat-visits behind the annual plant value (the sampling effort)",
+  # sampling_notes.csv (R/sampling_notes.R, one row per dated note)
+  start                = "first date the sampling note applies to",
+  end                  = "last date the sampling note applies to; blank for a change that persists",
+  kind                 = "design (a new design), gap (a missing or cut year), site (a site-specific change) or method",
+  label                = "short label drawn on the annual charts (at most 40 characters)",
+  text                 = "one-sentence note: what changed, when, and what it does to the numbers",
+  source_label         = "NEON change-log entry or bundle measurement behind the note",
+  source_url           = "link to the NEON product page that carries the change log; blank for a bundle measurement",
+  # sampling_effort.csv (site_effort_table(), one row per survey year)
+  plots_surveyed_1m2   = "plots with a 1 m^2 record in the site's fixed bout that year",
+  plots_all_grains     = "plots with 1, 10 and 100 m^2 rows in the year's best full-grain bout",
+  in_trend             = "TRUE when the year passes the effort floor and enters the annual trends",
+  effort_note          = "why a year is left out of the annual trends; blank when it is in",
+  fixed_bout           = "the one NEON bout every annual series at this site uses (the bout with the most plot-years)",
+  floor_plots          = "the effort floor: max(5, half the site's median plots per year)")
 
 .plant_col_units <- function(cols) {
   out <- rep("not applicable", length(cols))
@@ -1391,7 +1724,11 @@ short_plot <- function(p) sub("^[A-Z]{4}_", "", as.character(p))
   out[cols %in% c("mean_richness_1m2")] <- "species per m^2 quadrat"
   out[cols %in% c("richness", "n_native", "n_introduced", "n_unknown", "n_plots",
                   "plots_with_cover", "matched_years", "flowering_pct_n", "greenup_pct_n", "fruiting_pct_n",
-                  "n_supported_plots", "n_units", "n_sampling_units", "n_records")] <- "count"
+                  "n_supported_plots", "n_units", "n_sampling_units", "n_records",
+                  "plots_in_panel", "plots_surveyed_1m2", "plots_all_grains")] <- "count"
+  out[cols %in% c("quadrats_1m2")] <- "count of 1 m^2 quadrat-visits"
+  out[cols %in% c("floor_plots")] <- "plots"
+  out[cols %in% c("start", "end")] <- "date (YYYY-MM-DD)"
   out[cols %in% c("dataThrough")] <- "year"
   out[cols %in% c("spearman_r")] <- "unitless correlation"
   out[cols %in% c("permutation_p", "lag_search_p")] <- "unitless probability"
@@ -1433,6 +1770,10 @@ short_plot <- function(p) sub("^[A-Z]{4}_", "", as.character(p))
     "NA means the species had no eligible cover-event 1 m^2 cover; a present species is never exported as 0."
   out[cols %in% c("usda_nativity", "quadrat_cover_sum_pct", "n_records", "covers")] <-
     "NA means the field does not apply to this QC flag row."
+  out[cols %in% c("end")] <- "Blank means the change persists to the end of the record."
+  out[cols %in% c("source_url")] <- "Blank means the note is a measurement of the bundle, with no NEON change-log entry."
+  out[cols %in% c("effort_note")] <- "Blank means the year passes the effort floor and is in the annual trends."
+  out[cols %in% c("fixed_bout")] <- "NA means the site's records name no bout."
   unname(out)
 }
 
@@ -1449,12 +1790,17 @@ short_plot <- function(p) sub("^[A-Z]{4}_", "", as.character(p))
     "site mean over the cover event's supported plots: per-plot mean over sampled 1 m^2 units, absent plots count as zero; unrounded."
   out[cols %in% c("n_units", "pct_quadrats_recorded", "layer")] <-
     "abiotic ground cover over the cover event's sampled 1 m^2 units (structural zero); overstory is a canopy layer, not a ground class."
-  out[cols %in% c("n_sampling_units", "selected_bouts")] <-
-    "support of an annual value: one deterministic bout per plot-year over the recurrent plot panel."
+  out[cols %in% c("n_sampling_units", "selected_bouts", "plots_in_panel", "quadrats_1m2")] <-
+    "support of an annual value: the site's fixed bout, years above the effort floor, the recurrent plot panel."
+  out[cols %in% c("plots_surveyed_1m2", "plots_all_grains", "in_trend", "effort_note",
+                  "fixed_bout", "floor_plots")] <-
+    "sampling effort at the site in one survey year, measured from the bundled records."
+  out[cols %in% c("start", "end", "kind", "label", "text", "source_label", "source_url")] <-
+    "one dated sampling note for the site (R/sampling_notes.R), documented by NEON or measured in the bundle; not an ecological estimand."
   out[cols %in% c("flag", "level", "usda_nativity", "quadrat_cover_sum_pct", "n_records", "covers")] <-
     "one QC flag row: a record to verify, not a record known to be wrong."
   out[cols %in% c("mean_richness_1m2")] <-
-    "mean over a plot's recorded 1 m^2 quadrats in one deterministic bout per plot-year."
+    "mean over a plot's recorded 1 m^2 quadrats in the site's fixed bout."
   out[cols %in% c("grain_event", "cover_event", "status")] <-
     "label describing which site event or applicability rule produced the row; not an ecological estimand."
   out[cols %in% c("plots_with_cover")] <-

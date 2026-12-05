@@ -215,6 +215,59 @@ expected_vs_observed <- function(occ, expected, authority = NULL, ground = NULL)
     reference_scope = expected_reference_scope(expected))
 }
 
+# ---------------------------------------------------------------------------
+# Reference completeness at a common effort (D4).  The full-event share above
+# grows with the number of plots NEON surveyed (STEI: 63.8% from 10 plots in
+# 2023, 69.0% from 30 in 2021), so a site map coloured by it ranks effort as
+# much as flora.  completeness_r10() is the mean share of the reference species
+# found in `k` plots of the grain event, over `B` random k-plot subsets (every
+# subset when there are no more than B).  Same symbols and reference list as
+# expected_vs_observed(): with k equal to the event's plot count it returns that
+# share exactly.  pct is NA where the event has fewer than k plots or no
+# reference applies (cropland).  Deterministic: a fixed seed per site, Mersenne
+# Twister with rejection sampling, and the caller's RNG state is restored.
+# ---------------------------------------------------------------------------
+.site_seed <- function(site) {
+  u <- utf8ToInt(as.character(site))
+  as.integer(sum(u * 31^(seq_along(u) - 1)) %% 2147483647)
+}
+
+completeness_r10 <- function(occ, expected, authority = NULL, ground = NULL, k = 10L,
+                             B = 200L, site = site_of_occ(occ), snapshot = NULL) {
+  out <- list(n_plots = 0L, pct = NA_real_, n_subsets = 0L, k = as.integer(k))
+  if (is.null(occ) || !nrow(occ) || is.null(expected)) return(out)
+  ss <- snapshot %||% site_snapshot(occ, ground = ground)
+  plots <- sort(unique(as.character(ss$grain$plotID)), method = "radix")
+  n <- length(plots); out$n_plots <- n
+  ref <- reference_species_clean(expected, authority)
+  if (!isTRUE(reference_applicability(occ)$applies) || is.null(ref) || !nrow(ref) || n < k)
+    return(out)
+  g <- species_level_only(ss$grain)
+  g <- g[!is.na(g$taxonID) & nzchar(g$taxonID), , drop = FALSE]
+  sym <- accept_symbol(g$taxonID, authority)
+  keep <- sym %in% ref$plantsym
+  hits <- split(sym[keep], factor(as.character(g$plotID[keep]), levels = plots))
+  subsets <- if (choose(n, k) <= B) utils::combn(n, k, simplify = FALSE) else {
+    had_seed <- exists(".Random.seed", envir = globalenv(), inherits = FALSE)
+    if (had_seed) old_seed <- get(".Random.seed", envir = globalenv())
+    old_kind <- RNGkind()
+    on.exit({
+      do.call(RNGkind, as.list(old_kind))
+      if (had_seed) assign(".Random.seed", old_seed, envir = globalenv())
+      else if (exists(".Random.seed", envir = globalenv(), inherits = FALSE))
+        rm(".Random.seed", envir = globalenv())
+    }, add = TRUE)
+    RNGkind("Mersenne-Twister", "Inversion", "Rejection")
+    set.seed(.site_seed(site))
+    lapply(seq_len(B), function(i) sort(sample.int(n, k)))
+  }
+  pct <- vapply(subsets, function(ix)
+    100 * length(unique(unlist(hits[ix], use.names = FALSE))) / nrow(ref), numeric(1))
+  out$pct <- round(mean(pct), 1)
+  out$n_subsets <- length(subsets)
+  out
+}
+
 # the site code carried on the occ table (one survey, one site) — for the state lookup.
 # The bundle's occ has no siteID column; the NEON plotID is "<SITE>_<plot>" (e.g.
 # "SRER_001"), so the 4-char prefix is the site code. Fall back to siteID if present.

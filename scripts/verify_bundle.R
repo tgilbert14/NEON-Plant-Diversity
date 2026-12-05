@@ -27,6 +27,7 @@ source("R/plant_release.R")
 source("R/source_receipt.R")
 source("R/plant_helpers.R")
 source("R/expected_qc.R")
+source("R/sampling_notes.R")
 source("scripts/plant_oracle.R")
 EXPECTED_SITES <- sort(as.character(neon_sites$site))
 EXPECTED_R_PLATFORM <- "4.5.2"
@@ -78,6 +79,12 @@ GROUND_REQUIRED <- c(
 )
 SITE_INDEX_REQUIRED <- c(
   "site", "richness", "n_plots", "pct_introduced", "dominant_family", "lat", "lng"
+)
+# The site-card headline (2026-12): mean species per 400 m2 plot and its year,
+# in data/site_card_index.rds beside the site index.
+SITE_INDEX_CARD <- c("mean_plot_richness", "grain_year")
+ANNUAL_SIGNAL_COLUMNS <- c(
+  "site", "year", "signal", "value", "unit", "effort", "effort_unit", "thin", "note"
 )
 SEARCH_TAXA_REQUIRED <- c(
   "scientificName", "site", "family", "nativity", "mean_cover",
@@ -214,6 +221,78 @@ for (site in names(snapshots)) {
                  paste(names(checks)[!checks], collapse = ",")))
 }
 
+# ---- sampling effort (2026-12): the dated notes ----------------------------
+# R/sampling_notes.R states measured plot counts.  A refresh that moves a stated
+# count fails here, so a person rewrites the note.  A year that newly falls
+# below (or rises above) a site's effort floor only warns: the charts mark it
+# hollow on their own, and a person decides whether it needs a dated note.
+annual_pm <- list()
+thin_now <- list()
+for (site in names(bundles)) {
+  occ <- bundles[[site]]$occ
+  if (!is.data.frame(occ) || !nrow(occ) || !all(c("plotID", "year", "scale") %in% names(occ))) next
+  pm <- tryCatch(annual_plant_metrics(occ, ground = bundles[[site]]$ground),
+                 error = function(error) error)
+  if (inherits(pm, "error")) {
+    note(sprintf("%s annual metrics failed: %s", site, conditionMessage(pm)))
+    next
+  }
+  annual_pm[[site]] <- pm
+  eff <- annual_plot_effort(pm)
+  years <- sort(unique(as.integer(occ$year)))
+  one_m <- occ[occ$scale %in% 1L, , drop = FALSE]
+  any_bout <- c(tapply(as.character(one_m$plotID), as.integer(one_m$year),
+                       function(p) length(unique(p))))
+  if (!(2020L %in% years) && min(years) < 2020L && max(years) > 2020L)
+    thin_now[[length(thin_now) + 1L]] <- data.frame(site = site, year = 2020L, n_plots = 0L,
+                                                    stringsAsFactors = FALSE)
+  if (!is.null(eff)) for (y in intersect(2020:2024, eff$year)) {
+    i <- match(y, eff$year)
+    n_any <- unname(any_bout[as.character(y)])
+    if (eff$thin[i] && !is.na(n_any) && n_any < attr(eff, "floor"))
+      thin_now[[length(thin_now) + 1L]] <- data.frame(site = site, year = as.integer(y),
+                                                      n_plots = as.integer(eff$n_plots[i]),
+                                                      stringsAsFactors = FALSE)
+  }
+  listed <- SAMPLING_THIN_YEARS[SAMPLING_THIN_YEARS$site == site, , drop = FALSE]
+  for (j in seq_len(nrow(listed))) {
+    y <- listed$year[j]
+    n <- if (!(y %in% years)) 0L else if (!is.null(eff) && y %in% eff$year)
+      as.integer(eff$n_plots[match(y, eff$year)]) else NA_integer_
+    if (!identical(n, listed$n_plots[j]))
+      note(sprintf("R/sampling_notes.R says %s surveyed %d plots in %d; the bundle has %s. Rewrite that note and its SAMPLING_THIN_YEARS row",
+                   site, listed$n_plots[j], y, if (is.na(n)) "no fixed-bout survey" else n))
+  }
+}
+if (length(annual_pm) == length(EXPECTED_SITES)) {
+  thin_now <- if (length(thin_now)) do.call(rbind, thin_now) else SAMPLING_THIN_YEARS[0, ]
+  thin_key <- function(x) paste(x$site, x$year)
+  newly <- setdiff(thin_key(thin_now), thin_key(SAMPLING_THIN_YEARS))
+  no_longer <- setdiff(thin_key(SAMPLING_THIN_YEARS), thin_key(thin_now))
+  if (length(newly) || length(no_longer))
+    cat(sprintf("::warning title=Plant sampling notes::below the effort floor now: [%s]; no longer below it: [%s]. Review the dated notes in R/sampling_notes.R.\n",
+                paste(newly, collapse = ", "), paste(no_longer, collapse = ", ")))
+}
+# The distributed-plot counts and the YELL gap the site notes state.
+if (all(c("BLAN", "SERC", "ORNL", "YELL") %in% names(bundles))) {
+  distributed <- function(site, years) {
+    occ <- bundles[[site]]$occ
+    d <- occ[occ$plotType %in% "distributed", , drop = FALSE]
+    n <- c(tapply(as.character(d$plotID), as.integer(d$year), function(p) length(unique(p))))
+    unname(n[as.character(years)])
+  }
+  if (!identical(distributed("BLAN", 2016:2024), c(rep(20L, 5), 16L, rep(20L, 3))))
+    note("BLAN distributed plots no longer read 20 a year in 2016 to 2024 except 16 in 2021: rewrite its note in R/sampling_notes.R")
+  if (!identical(distributed("SERC", c(2019L, 2021:2024)), rep(30L, 5)))
+    note("SERC distributed plots no longer read 30 a year in 2019 and 2021 to 2024: rewrite its note in R/sampling_notes.R")
+  ornl_after <- distributed("ORNL", 2019:2024); ornl_before <- distributed("ORNL", 2014:2018)
+  if (anyNA(ornl_after) || anyNA(ornl_before) || !identical(range(ornl_after), c(23L, 25L)) ||
+      !identical(range(ornl_before), c(25L, 30L)))
+    note("ORNL distributed plots no longer read 23 to 25 a year in 2019 to 2024 against 25 to 30 before: rewrite its note in R/sampling_notes.R")
+  if (2022L %in% as.integer(bundles$YELL$occ$year))
+    note("YELL now has a 2022 plant survey; its note says the flood stopped it: rewrite the note in R/sampling_notes.R")
+}
+
 # ---- environmental overlays ------------------------------------------------
 env_files <- list.files("data/env", pattern = "[.]rds$", full.names = TRUE)
 env_codes <- sort(sub("[.]rds$", "", basename(env_files)))
@@ -289,12 +368,29 @@ cat(sprintf("environment bundles: %d expected, %d found\n",
 
 # ---- site and search indexes ------------------------------------------------
 site_index <- read_checked("data/site_index.rds")
+site_card <- read_checked("data/site_card_index.rds")
+missing_card <- SITE_INDEX_CARD
+if (!is.null(site_card)) {
+  if (!is.data.frame(site_card) || !identical(sort(as.character(site_card$site)), EXPECTED_SITES) ||
+      anyDuplicated(as.character(site_card$site))) {
+    note("site_card_index must be a data frame with one row for each of the 46 sites")
+  } else {
+    missing_card <- setdiff(SITE_INDEX_CARD, names(site_card))
+    if (length(missing_card))
+      note(sprintf("site_card_index lacks: %s (run scripts/build_site_card_index.R)",
+                   paste(missing_card, collapse = ",")))
+  }
+}
 if (!is.null(site_index)) {
   if (!is.data.frame(site_index) || nrow(site_index) != length(EXPECTED_SITES)) {
     note("site_index must be a 46-row data frame")
   } else {
     missing <- setdiff(SITE_INDEX_REQUIRED, names(site_index))
     if (length(missing)) note(sprintf("site_index lacks: %s", paste(missing, collapse = ",")))
+    extra_card <- intersect(SITE_INDEX_CARD, names(site_index))
+    if (length(extra_card))
+      note(sprintf("site_index carries site-card columns that belong in site_card_index: %s",
+                   paste(extra_card, collapse = ",")))
     if (!identical(sort(as.character(site_index$site)), EXPECTED_SITES))
       note("site_index site set differs from site_metadata")
     if (anyDuplicated(as.character(site_index$site))) note("site_index contains duplicate sites")
@@ -346,6 +442,22 @@ if (!is.null(site_index)) {
             note(sprintf("site_index differs from the independent oracle at %s (richness %s/%s, plots %s/%s, pct_introduced %s/%s)",
                          site, row$richness, o$richness, row$n_plots, o$n_plots,
                          row$pct_introduced, o$pct_introduced))
+          # the site-card headline, rebuilt in base R from the oracle's grain event
+          if (!length(missing_card)) {
+            ev <- oracle_events(bundles[[site]]$occ)
+            g <- bundles[[site]]$occ[ev$grain_keep, , drop = FALSE]
+            g <- g[oracle_is_species(g), , drop = FALSE]
+            plots <- if (is.null(ev$grain)) character(0) else ev$grain$plots
+            per_plot <- vapply(plots, function(p)
+              length(unique(as.character(g$scientificName[g$plotID == p]))), integer(1))
+            want_mean <- if (length(plots)) mean(per_plot) else NA_real_
+            want_year <- if (is.null(ev$grain)) NA_integer_ else as.integer(ev$grain$year)
+            card <- site_card[site_card$site == site, , drop = FALSE]
+            if (!isTRUE(all.equal(as.numeric(card$mean_plot_richness), want_mean, tolerance = 1e-10)) ||
+                !identical(as.integer(card$grain_year), want_year))
+              note(sprintf("site_card_index mean species per plot or grain year differs from the independent oracle at %s (%s/%s, %s/%s)",
+                           site, card$mean_plot_richness, want_mean, card$grain_year, want_year))
+          }
         }
         families <- sort(table(species$family[!is.na(species$family)]),
                          decreasing = TRUE)
@@ -518,6 +630,50 @@ if (!is.null(search)) {
   }
 }
 
+# ---- the Atlas feed: data/annual_signals.rds (2026-12) ----------------------
+# Contract "neon-annual-signals-v1", built by scripts/build_annual_signals.R from
+# the app's own functions.  It must equal a rebuild from the current bundles
+# (ci/test.sh also requires identical() bytes-as-object) and name their release.
+annual_signals <- read_checked("data/annual_signals.rds")
+if (!is.null(annual_signals)) {
+  column_types <- c(site = "character", year = "integer", signal = "character",
+                    value = "numeric", unit = "character", effort = "numeric",
+                    effort_unit = "character", thin = "logical", note = "character")
+  if (!identical(class(annual_signals), "data.frame") ||
+      !identical(names(annual_signals), ANNUAL_SIGNAL_COLUMNS) || !nrow(annual_signals) ||
+      !all(mapply(function(column, type) identical(class(annual_signals[[column]]), type),
+                  names(column_types), column_types))) {
+    note("data/annual_signals.rds is not the plain site/year/signal data frame of neon-annual-signals-v1")
+  } else {
+    wanted_attrs <- c("names", "row.names", "class", "contract", "product", "release",
+                      "data_through", "thin_rule", "signals", "survey_month")
+    if (!setequal(names(attributes(annual_signals)), wanted_attrs))
+      note(sprintf("data/annual_signals.rds attributes are [%s], not the contract's set",
+                   paste(sort(names(attributes(annual_signals))), collapse = ",")))
+    if (!identical(attr(annual_signals, "contract", exact = TRUE), ANNUAL_SIGNALS_CONTRACT) ||
+        !identical(attr(annual_signals, "product", exact = TRUE), "DP1.10058.001"))
+      note("data/annual_signals.rds declares the wrong contract or product")
+    if (anyNA(annual_signals[, c("site", "year", "signal", "unit", "effort_unit", "thin", "note")]) ||
+        !all(is.finite(annual_signals$value)) || !all(is.finite(annual_signals$effort)) ||
+        any(annual_signals$effort < 0) ||
+        !all(annual_signals$signal %in% names(ANNUAL_SIGNAL_UNITS)) ||
+        !all(annual_signals$site %in% EXPECTED_SITES) ||
+        anyDuplicated(annual_signals[, c("site", "year", "signal")]) ||
+        any(tapply(annual_signals$unit, annual_signals$signal, function(u) length(unique(u))) != 1L))
+      note("data/annual_signals.rds has an NA, a non-finite value or effort, an unknown signal or site, a duplicate row, or more than one unit per signal")
+    if (!is.null(source_status) &&
+        !identical(attr(annual_signals, "release", exact = TRUE), source_status$neon_release))
+      note("data/annual_signals.rds release differs from the resolved source family")
+    if (length(annual_pm) == length(EXPECTED_SITES)) {
+      rebuilt <- plant_annual_signals_feed(bundles[EXPECTED_SITES],
+                                           release = attr(annual_signals, "release", exact = TRUE),
+                                           pm = annual_pm)
+      if (!isTRUE(all.equal(annual_signals, rebuilt, tolerance = 1e-6)))
+        note("data/annual_signals.rds differs from plant_annual_signals_feed() on the current bundles (run scripts/build_annual_signals.R)")
+    }
+  }
+}
+
 demo <- read_checked("data-sample/demo.rds")
 if (!is.null(demo) && !is.null(bundles$SRER) && !identical(demo, bundles$SRER))
   note("demo.rds is not an exact object copy of the SRER site bundle")
@@ -589,16 +745,21 @@ if (!is.null(completeness) && is.data.frame(completeness) &&
     if (is.null(comparison)) return(NULL)
     # Same applicability rule as scripts/build_completeness_index.R: cropland
     # sites carry pct_detected NA and a cropland status.
+    # the map colour (2026-12): the share found in 10 of the event's plots
+    r10 <- completeness_r10(bundles[[site]]$occ, expected, authority,
+                            ground = bundles[[site]]$ground, site = site)
     data.frame(
       site = site, pct_detected = comparison$overlap_pct,
       n_ref = comparison$n_ref, n_overlap = comparison$n_overlap,
       dom_obs = comparison$dom_obs, dom_total = comparison$dom_total,
       status = comparison$applicability$status,
+      n_plots = as.integer(r10$n_plots), pct_detected_r10 = r10$pct,
       stringsAsFactors = FALSE)
   })
   rebuilt_rows <- rebuilt_rows[!vapply(rebuilt_rows, is.null, logical(1))]
   rebuilt <- if (length(rebuilt_rows)) do.call(rbind, rebuilt_rows) else data.frame()
-  required <- c("site", "pct_detected", "n_ref", "n_overlap", "dom_obs", "dom_total", "status")
+  required <- c("site", "pct_detected", "n_ref", "n_overlap", "dom_obs", "dom_total", "status",
+                "n_plots", "pct_detected_r10")
   if (!all(required %in% names(completeness)) ||
       !all(required %in% names(rebuilt))) {
     note("completeness_index cannot be reconciled to current bundles")
