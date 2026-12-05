@@ -7,6 +7,8 @@ Status: versioned static context; provenance is partial and this layer is not a 
 
 2026-10-26 RELEASE-2026 review: the candidate from refresh run `40364543238` carries the environment directory byte-for-byte from master `d2b9f56` (Git tree `3825e1f68fd6c99367d3959b64086a849c57538d`, the tree of the 2026-08-03 and 2026-10-21 reviews), and the 34 site reference artifacts unchanged. The completeness index was rebuilt from the candidate bundles to the same bytes. Neither the release pin nor the plant change log dates or relabels these overlays.
 
+2026-12-05 review of candidate `5309cd2` (refresh run `47556769286`, query through 2026-11-30): the environment directory is byte-for-byte master `9fa6709`'s (Git tree `3825e1f68fd6c99367d3959b64086a849c57538d` again), and so is `data/expected` (tree `bdc5161545501f8cbaee6c871a691f56f55af12e`: the 34 references, and the completeness index, which both builds of the run rebuilt to the same bytes). The Daymet climate bundle `data/climate.rds` and the driver table `data/driver_priors.csv`, which the climate card reads, are unchanged too (blobs `42a9837afff9b6c9b55e9f47cdc93b5744831ed1` and `317875883b76b21f030a46253cfc5883b285b1e7`). No environment row, source label or cutoff changed, and the later plant query boundary does not date or relabel these overlays.
+
 ## Identity
 
 - Inventory: 46 monthly `data/env/<SITE>.rds` overlays.

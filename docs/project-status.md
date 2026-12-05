@@ -1,6 +1,6 @@
 # Project status
 
-Last updated 2026-12-04.
+Last updated 2026-12-05.
 
 ## Current state
 
@@ -12,7 +12,9 @@ Last updated 2026-12-04.
   2024. The pinned release is named once, in `R/plant_release.R`. NEON suspended
   this product's field sampling for 2026 (change log 110012), and field
   operations at DELA ended on 2025-12-31 (change log 110614); the app shows both
-  as NEON notices.
+  as NEON notices. Production (master `9fa6709`) serves the 2026-10-26 build;
+  the December candidate `5309cd2` (query through 2026-11-30) has the same rows
+  and adds each bundle's per-visit effort table and the feed's survey month.
 - Snapshot contract `plant-snapshot-v2`: richness and species-area come from the
   latest full-grain site event (1, 10 and 100 m² in one year and bout); cover,
   Hill numbers, Chao2 and the watchlist come from the latest complete 1 m² bout.
@@ -42,7 +44,8 @@ Last updated 2026-12-04.
 - Decide whether the NEON Site Explorer joins the in-app suite registry.
 - Set the repository About box (description, homepage, topics; proposed in the
   2026-12 polish PR) and delete the stale branch
-  `claude/small-mammal-startup-errors-6njsim`. The repo has no LICENSE file.
+  `claude/small-mammal-startup-errors-6njsim`. The MIT `LICENSE` file landed
+  with the polish PR (`15aad1b`).
 - RELEASE-2027: when NEON publishes it, the release watch opens an issue. Moving
   to it is a reviewed change to `R/plant_release.R` plus a full refresh through
   the review branch.
@@ -74,9 +77,18 @@ Last updated 2026-12-04.
   helper, a one-time repair script, the June parity plan and an unused demo CSV.
   The README walks through the app in seven steps with screenshots. No
   statistic, estimator, QC rule, schema or data bundle changed.
+- Merged on 2026-12-05: PR #26 with PR #27 (`d6a6d74`, which put the
+  RELEASE-2026 family into production), #32 (fetch on R 4.5.2 with the dated
+  snapshot), #31 (fixed bout, effort floor, sampling notes, the effort table and
+  the Atlas feed), #33 (the climate driver card) and #34 (the survey month picks
+  the monsoon-desert rain season). Production is master `9fa6709` (live run
+  `47556202729` passed).
 - The review branch `automation/plant-diversity-data-refresh` holds candidate
-  `33ece13` from 2026-11-07: provenance only, built before the release pin. Do
-  not merge it; PR #26's candidate supersedes it.
+  `5309cd2` from refresh run `47556769286`, which replaced the unmerged
+  2026-11-07 candidate `33ece13`. Its rows equal production's; it adds the
+  per-visit effort table and the feed's survey month, which lets the climate
+  card at SRER and JORN show a suggestive result for the first time. The review
+  surfaces are on `review/2026-12-candidate`.
 
 ## Deliberately deferred
 

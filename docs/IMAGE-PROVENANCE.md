@@ -1,5 +1,21 @@
 # Plant Diversity cover image provenance
 
+## 2026-12-05 December candidate review (no image change)
+
+No image operation was used and no image file changed. Human review read the
+live-vector social-card footer `NEON DP1.10058.001 · RELEASE-2026 · RECORDS
+THROUGH 2024` against candidate `5309cd2` (refresh run `47556769286`, query
+through 2026-11-30). The candidate still pins RELEASE-2026, and its newest
+retained observation year is 2024 at all 46 sites, so both stated facts hold.
+The SVG and `og-image.png` keep their checksums (SVG
+`3c47fcbd9dd71af98ba8c216105d5611249286e79283b46b3450c8fbdaaa82b6`, PNG
+`50a0984786f9e9fbf3f8bc5bc1408e6b1a1be4661cf566778e8c101bbfde8543`, registered
+in `scripts/check_cover.mjs`), and neither was rerasterized. The desktop/mobile
+source art, optimized hero derivatives and byte-identical in-app mirrors are
+unchanged. The one cover change is HTML text: the `docs/index.html` footer now
+reads "requested through November 30, 2026", the candidate's query boundary,
+which moves the cover receipt.
+
 ## 2026-10-22 release-pinned derivative review
 
 No new image-generation operation was used. The desktop/mobile source art,
