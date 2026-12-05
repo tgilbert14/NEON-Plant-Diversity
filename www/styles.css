@@ -1516,3 +1516,21 @@ svg.smt-pin-lines {
 /* ---- 2026-10 finish: touch targets, QC flag buttons, scope chips, notices ----
    (PD-50) Leaflet zoom buttons reach 44 px on touch devices. */
 .leaflet-touch .leaflet-bar a { width: 44px; height: 44px; line-height: 44px; }
+
+/* the site's stated climate driver: three lines and one link */
+.ec-climate { margin-bottom: 16px; }
+.ec-clim-line { font-size: 14.5px; line-height: 1.45; color: var(--ink); margin-top: 6px; }
+.ec-clim-setting { font-weight: 800; }
+.ec-clim-caveat { color: var(--muted); font-size: 13.5px; }
+.ec-clim-more { margin-top: 9px; font-size: 13px; }
+.ec-clim-more a { color: var(--ec-rail); font-weight: 700; text-decoration: underline; }
+.ec.rail-weak .ec-clim-more a { color: var(--ink); }
+.clim-note, .clim-context { font-size: 13px; line-height: 1.5; color: var(--muted); margin: 8px 0; }
+.clim-note b { color: var(--ink); }
+.clim-table-wrap { overflow-x: auto; }
+.clim-table { font-size: 12.5px; width: 100%; }
+.clim-table th, .clim-table td { padding: 4px 6px; }
+
+/* A site code in a dialog title takes the title's own colour: the muted grey
+   it carries in body text is hard to read on the coloured header. */
+.modal-header .si-code { color: inherit; opacity: .8; }

@@ -152,6 +152,24 @@ What these numbers do not establish:
 The full rules are in the [Science Contract](docs/SCIENCE-CONTRACT.md), with the
 [Data Takeaways](docs/DATA-TAKEAWAYS.md) and the [Expert Review](docs/EXPERT-REVIEW.md).
 
+### This site's climate driver
+
+The Diversity tab and the Native vs Invasive tab each open with one card of three lines: the site's
+climate setting with one measured fact, the driver stated for that setting before any test, and what
+this site's yearly record says about it. At Konza: "Grassland and savanna: a year's rain covers 87% of
+evaporative demand. Expected main driver: April to September rain. No clear link in these 8 years."
+
+- The driver comes from a table (`data/driver_priors.csv`) through the site's setting, which is set by
+  rule from 30-year Daymet normals. Nothing on the card is chosen by its correlation.
+- The responses are the yearly feed: species per 1 m² quadrat and the introduced share of cover, on a
+  fixed bout and plot panel, with thin years left out.
+- 30 of 46 sites state no weather driver for species per quadrat (perennial understory does not turn
+  over year to year) and the card says so.
+- In the monsoon desert (Santa Rita, Jornada) no result is shown yet. NEON surveys those sites in
+  spring and again after the summer rains, the two surveys follow different rain seasons, and the feed
+  does not carry the survey month until the next refresh.
+- Under 6 usable years the card gives no correlation. It never says a driver causes a change.
+
 ## Data
 
 - **Product:** NEON Plant presence and percent cover,

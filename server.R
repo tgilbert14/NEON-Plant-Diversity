@@ -347,6 +347,141 @@ server <- function(input, output, session) {
   })
   # "About this site" -> instant info modal (no bundle load)
   observeEvent(input$siteInfo, showModal(site_info_modal(input$siteInfo)))
+
+  # ---- this site's stated climate driver (R/climate.R) -----------------------
+  # One card per yearly signal: species per 1 m² quadrat on the Diversity tab and
+  # the introduced share of cover on the Native vs Invasive tab.
+  clim_card <- function(key, response, noun, plural, ylab, hover) {
+    id <- function(x) paste0(x, key)
+    feed <- reactive({
+      s <- rv$site; if (is.null(s) || is.null(CLIM_FEED)) return(NULL)
+      f <- CLIM_FEED[CLIM_FEED$site == s & CLIM_FEED$signal == response, , drop = FALSE]
+      if (nrow(f)) f[order(f$year), , drop = FALSE] else NULL
+    })
+    test <- reactive({
+      s <- rv$site; f <- feed()
+      if (is.null(s) || is.null(f) || is.null(CLIM)) return(NULL)
+      y <- f[!f$thin & is.finite(f$value), c("year", "value"), drop = FALSE]
+      tryCatch(climate_driver_test(CLIM, s, response, y, explore = CLIM_EXPLORE), error = function(e) NULL)
+    })
+    lines <- reactive(climate_card_lines(test(), noun, plural, up = "was higher", down = "was lower"))
+    hold <- reactive({
+      s <- rv$site; f <- feed(); if (is.null(s) || is.null(f) || is.null(CLIM)) return(NULL)
+      clim_hold_reason(climate_setting(CLIM, s)$setting, clim_feed_bout(f$note),
+                       unname(CLIM_SURVEY_MONTH[s]) %||% NA)
+    })
+
+    output[[id("climateDriver")]] <- renderUI({
+      ln <- lines(); if (is.null(ln)) return(NULL)
+      h <- hold()
+      if (!is.null(h)) return(div(class = "ec ec-climate rail-weak",
+        div(class = "ec-eyebrow", bs_icon("cloud-sun"), tags$span("this site's climate driver")),
+        div(class = "ec-clim-line ec-clim-setting", ln$setting),
+        div(class = "ec-clim-line ec-clim-caveat", h)))
+      rail <- switch(ln$tier %||% "none", supported = "rail-strong", suggestive = "rail-mod", "rail-weak")
+      div(class = paste("ec ec-climate", rail),
+        div(class = "ec-eyebrow", bs_icon("cloud-sun"), tags$span("this site's climate driver")),
+        div(class = "ec-clim-line ec-clim-setting", ln$setting),
+        if (!is.null(ln$driver)) div(class = "ec-clim-line ec-clim-driver", ln$driver),
+        if (!is.null(ln$caveat)) div(class = "ec-clim-line ec-clim-caveat", ln$caveat),
+        div(class = "ec-clim-more",
+          actionLink(id("climDetail"), "Why this driver, and the years behind it")))
+    })
+
+    # the driver and response paired by year, for the scatter and the context line
+    pairs <- reactive({
+      t <- test(); f <- feed(); s <- rv$site
+      if (is.null(t) || is.null(t$links) || is.null(f)) return(NULL)
+      L <- t$links[t$links$role == "lead", , drop = FALSE]; if (!nrow(L)) return(NULL)
+      y <- f[!f$thin & is.finite(f$value), c("year", "value"), drop = FALSE]
+      m <- climate_pairs(climate_driver_series(CLIM, s, L$driver[1]), y, L$lag[1])
+      if (is.null(m) || !nrow(m)) return(NULL)
+      list(m = m, L = L[1, ], unit = climate_driver_words(CLIM, s, L$driver[1])$unit)
+    })
+
+    output[[id("climScatter")]] <- renderPlotly({
+      cp <- pairs()
+      if (is.null(cp)) return(note_plot("No paired years yet", "\U0001F326"))
+      m <- cp$m; L <- cp$L
+      m$pos <- label_positions(m$x, m$y)   # close points put their years on different sides
+      p <- plot_ly(m, x = ~x, y = ~y, type = "scatter", mode = "markers+text", text = ~response_year,
+                   textposition = ~pos, textfont = list(size = 11), cliponaxis = FALSE,
+                   marker = list(size = 9, color = "#1f7a45"),
+                   hovertemplate = paste0("%{text}<br>", L$label, ": %{x:.1f} ", cp$unit,
+                                          "<br>", hover, ": %{y:.1f}<extra></extra>"))
+      if (nrow(m) >= 6 && is.finite(L$r)) {
+        fit <- stats::lm(y ~ x, data = m); xs <- range(m$x)
+        p <- add_lines(p, x = xs, y = as.numeric(stats::predict(fit, data.frame(x = xs))), inherit = FALSE,
+                       line = list(color = "#8a97a8", dash = "dash", width = 1.5), hoverinfo = "skip")
+      }
+      layout(p, showlegend = FALSE, margin = list(t = 18, r = 12),
+             xaxis = list(title = sprintf("%s (%s)", L$label, cp$unit), zeroline = FALSE),
+             yaxis = list(title = ylab, zeroline = FALSE)) |>
+        config(displayModeBar = FALSE)
+    })
+
+    observeEvent(input[[id("climDetail")]], {
+      t <- test(); ln <- lines(); f <- feed(); s <- rv$site
+      if (is.null(t) || is.null(ln) || !is.null(hold())) return()
+      pri <- t$priors; lead <- pri[pri$tier == "lead", , drop = FALSE]
+      why_row <- if (nrow(lead)) lead[1, ] else if (!is.null(t$none)) as.data.frame(t$none, stringsAsFactors = FALSE) else NULL
+      src <- if (!is.null(why_row) && nzchar(why_row$source_label %||% "")) {
+        word <- if (identical(why_row$basis, "published study")) "Source: " else "Related: "
+        lab <- htmltools::htmlEscape(why_row$source_label)
+        HTML(paste0(word, if (nzchar(why_row$source_url %||% ""))
+          sprintf("<a href='%s' target='_blank' rel='noopener'>%s</a>", htmltools::htmlEscape(why_row$source_url, attribute = TRUE), lab)
+          else lab, "."))
+      }
+      cp <- pairs()
+      context <- if (!is.null(cp)) {
+        m <- cp$m; yrs <- m$response_year - cp$L$lag
+        pick <- unique(c(yrs[which.min(m$x)], yrs[which.max(m$x)]))
+        words <- vapply(pick, function(yr) sprintf("%d: %s", yr,
+          climate_rank_words(CLIM, s, cp$L$driver, yr) %||% ""), "")
+        tags$p(class = "clim-context", paste0(paste(words, collapse = "; "), "."))
+      }
+      links <- t$links
+      tab <- if (!is.null(links) && nrow(links)) {
+        fmt_r <- function(r) ifelse(is.finite(r), sprintf("%+.2f", r), "")
+        fmt_p <- function(p) ifelse(is.finite(p), ifelse(p < 0.001, "under 0.001", formatC(p, format = "f", digits = 2)), "")
+        role <- c(lead = "Expected main driver", second = "Second stated driver", explore = "Also tried")[links$role]
+        tags$table(class = "table table-sm clim-table",
+          tags$thead(tags$tr(tags$th("Driver"), tags$th("Role"), tags$th("Lag, years"), tags$th("Pairs"),
+                             tags$th("r"), tags$th("Corrected p"))),
+          tags$tbody(lapply(seq_len(nrow(links)), function(i) tags$tr(
+            tags$td(links$label[i]), tags$td(unname(role[i])), tags$td(links$lag[i]), tags$td(links$n[i]),
+            tags$td(if (links$n[i] >= 6) fmt_r(links$r[i]) else ""),
+            tags$td(if (links$n[i] >= 6) fmt_p(links$p_adj[i]) else "")))))
+      }
+      thin <- if (!is.null(f)) f[f$thin, , drop = FALSE] else NULL
+      showModal(modalDialog(
+        title = HTML(sprintf("This site's climate driver <span class='si-code'>(%s)</span>", htmltools::htmlEscape(s))),
+        easyClose = TRUE, size = "l", footer = modalButton("Close"),
+        tags$p(tags$b(ln$setting)),
+        if (!is.null(why_row)) tags$p(tags$b("Why this driver. "), paste0(sub("\\.$", "", why_row$reason), ". "), src),
+        if (!is.null(cp)) tagList(
+          plotlyOutput(id("climScatter"), height = "320px"),
+          tags$p(class = "clim-note",
+            if (nrow(cp$m) < 6) sprintf("%d usable years so far. Six are needed before a direction or a correlation is shown.", nrow(cp$m))
+            else "Each point is one survey year, labelled with that year. The dashed line is a straight-line fit."),
+          context),
+        if (!is.null(tab)) tagList(
+          tags$p(class = "clim-note", tags$b("Every driver tried on this card. "),
+                 "Only the expected main driver can be called supported; the others can say no more than suggestive. ",
+                 "The corrected p counts all of them."),
+          div(class = "clim-table-wrap", tab)),
+        if (!is.null(thin) && nrow(thin)) tags$p(class = "clim-note", tags$b("Years left out. "),
+          { why <- thin$note; u <- unique(why)
+            paste(vapply(u, function(w) sprintf("%s: %s", paste(thin$year[why == w], collapse = ", "), sub("\\.$", "", w)), ""),
+                  collapse = ". ") }, "."),
+        tags$p(class = "clim-note", tags$b("Where the weather comes from. "),
+          HTML(sprintf(paste0("Seasonal rain and temperature are from <a href='%s' target='_blank' rel='noopener'>Daymet v4 R1</a>, ",
+            "daily 1 km estimates at the site's coordinates for %d to %d."),
+            htmltools::htmlEscape(CLIM$meta$doi, attribute = TRUE), CLIM$meta$years[1], CLIM$meta$years[2])))))
+    })
+  }
+  clim_card("Rich", "plant_richness_m2", "Species per quadrat", "plant species", "Species per 1 m² quadrat", "species per 1 m² quadrat")
+  clim_card("Intro", "plant_intro_pct", "Introduced share of cover", "introduced plants", "Introduced share of cover (%)", "introduced share, %")
   output$splashLegend <- renderUI({
     if (identical(input$splashColorBy %||% "invasion", "completeness"))
       div(class = "splash-legend",
