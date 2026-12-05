@@ -20,10 +20,27 @@ if [[ "${GITHUB_EVENT_NAME:-}" == "pull_request" ]]; then
       docs/assets/cover-generated/plant-social-card-v1.svg docs/og-image.png
       docs/IMAGE-PROVENANCE.md docs/cover-receipt.txt
     )
+    # The social card and its PNG state two facts (the NEON release and the
+    # newest year of records). When a refresh leaves both true there is nothing
+    # honest to change in the images, so they may stay as they are if this pull
+    # request adds a dated review heading to docs/IMAGE-PROVENANCE.md that ends
+    # "(no image change)". Deleting either image still fails.
+    art=(docs/assets/cover-generated/plant-social-card-v1.svg docs/og-image.png)
+    art_reviewed_unchanged=0
+    provenance_diff=$(git diff HEAD^1 HEAD -- docs/IMAGE-PROVENANCE.md)
+    if grep -Eq '^\+## [0-9]{4}-[0-9]{2}-[0-9]{2} .*\(no image change\)$' <<<"$provenance_diff"; then
+      art_reviewed_unchanged=1
+    fi
     missing=()
     for path in "${required[@]}"; do
-      if [[ ! -e "$path" ]] || git diff --quiet HEAD^1 HEAD -- "$path"; then
+      if [[ ! -e "$path" ]]; then
         missing+=("$path")
+      elif git diff --quiet HEAD^1 HEAD -- "$path"; then
+        if (( art_reviewed_unchanged )) && [[ " ${art[*]} " == *" $path "* ]]; then
+          echo "Image reviewed and left unchanged: $path"
+        else
+          missing+=("$path")
+        fi
       fi
     done
     if (( ${#missing[@]} )); then
