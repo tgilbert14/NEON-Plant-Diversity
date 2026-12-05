@@ -34,6 +34,14 @@ This is the release boundary for Plant Diversity. A local success, a green deplo
     permutation null are unchanged.
   - Refresh: the publisher writes a `::warning::` and a step-summary line when it replaces a waiting
     candidate on `automation/plant-diversity-data-refresh` (`00281ef`).
+  - CI repositories, per the suite ruling of 2026-12-04 (`2f0dba0`): `setup-r` listed the live CRAN mirror
+    beside the dated Posit snapshot, so pak took the newest version of any unpinned package (shiny 1.15.0
+    since 2026-11-20). The CI and refresh-build lanes now set `cran:` to the same 2026-07-15 snapshot as
+    RSPM, and their cache keys roll to v4. 89 of the manifest's 91 package versions equal that snapshot's;
+    the other two are lattice, which ships with R, and terra 1.8-50 from its pinned archive URL. The R 4.1.1
+    fetch lane keeps the live entry for now: the 2024-12-31 snapshot alone gives neonUtilities 2.4.3, below
+    the 4.0.1 auth floor, and the 2026-07-15 snapshot alone needs R 4.2 or later for duckdb and duckdbfs.
+    Making that lane dated needs a full refresh run to prove it, which is the lead's call.
 - Removed, each with zero references by grep and a clean gate run and walk afterwards: `tier_badge()`
   (`6a18951`), the one-time `scripts/fix_bundles_altrep.R` (`9011a78`), the finished June
   `docs/_parity_plan.md`, which also held a local path (`3c9fee0`), and `data-sample/env_demo.csv`, a synthetic

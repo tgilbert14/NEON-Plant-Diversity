@@ -298,11 +298,13 @@
         "Repository": "RSPM",
         "Date/Publication": "2026-01-24 07:50:02 UTC",
         "Built": "R 4.5.0; ; 2026-01-25 04:20:21 UTC; unix",
+        "RemotePkgRef": "plotly@4.12.0",
         "RemoteType": "standard",
-        "RemotePkgRef": "plotly",
+        "RemoteEtag": "\"2b86a27ac15ccedc2fe02d5d3e0d0f5f\"",
+        "RemotePackaged": "TRUE",
         "RemoteRef": "plotly",
         "RemoteRepos": "https://packagemanager.posit.co/cran/__linux__/jammy/2026-07-15",
-        "RemotePkgPlatform": "x86_64-pc-linux-gnu-ubuntu-22.04",
+        "RemotePkgPlatform": "source",
         "RemoteSha": "4.12.0"
       }
     },
@@ -731,7 +733,7 @@
         "Maintainer": "Jennifer Bryan <jenny@posit.co>",
         "Repository": "RSPM",
         "Date/Publication": "2026-04-17 05:11:01 UTC",
-        "Built": "R 4.5.0; x86_64-pc-linux-gnu; 2026-08-12 19:36:33 UTC; unix",
+        "Built": "R 4.5.0; x86_64-pc-linux-gnu; 2026-12-01 16:28:07 UTC; unix",
         "RemoteType": "standard",
         "RemotePkgRef": "glue",
         "RemoteRef": "glue",
@@ -3506,7 +3508,7 @@
       "checksum": "c0f6957103fd5a4b3532620680361417"
     },
     "global.R": {
-      "checksum": "d9d00dde27f84da360b862ddb8dde14e"
+      "checksum": "53051f353c505ac7bf0633d8ef65b253"
     },
     "R/env_helpers.R": {
       "checksum": "580222ea96b07c0850bf61138020e43b"
@@ -3518,7 +3520,7 @@
       "checksum": "56c75073866c30584c252a439843e602"
     },
     "R/plant_helpers.R": {
-      "checksum": "0a7232990325d7658639804a52df2ac7"
+      "checksum": "b5808a52e13c2c59b682b486ab2cabd5"
     },
     "R/plant_release.R": {
       "checksum": "2dc42859bc9d127c81cdb03364b426c6"
@@ -3533,16 +3535,16 @@
       "checksum": "469ad914fd739fcd508b43191b00da1f"
     },
     "R/ui_helpers.R": {
-      "checksum": "6a69fdd7bb93334df2a7d9090213e8af"
+      "checksum": "a0f6a5b730fe9e22bfaeaad864ea31fe"
     },
     "server.R": {
-      "checksum": "a547bb5fef910a487150db8eb3daeee8"
+      "checksum": "4fd5b4894c845361695abe7870df07a5"
     },
     "ui.R": {
-      "checksum": "d1e8d403154880f328bb8e4286202d85"
+      "checksum": "bff5864670120f98ef08424b37fc30ae"
     },
     "www/app.js": {
-      "checksum": "5abfbe2de44c7df9339b685e3adfd499"
+      "checksum": "b6f4f046e09a46692b6996b5d2e63257"
     },
     "www/assets/plant-nested-quadrat-hero-mobile-v1.jpg": {
       "checksum": "a33bc7efcf7d6469d3f5e5c7a9b1a850"
@@ -3551,16 +3553,16 @@
       "checksum": "4b38a83fbe783bd503e8221b74ca530f"
     },
     "www/pincards.js": {
-      "checksum": "409bd3bf95c4459244afad586142109b"
+      "checksum": "32ef730a81b0704040c5a39de0447b92"
     },
     "www/plant.css": {
-      "checksum": "7781524a06c96dc35a81ffe53f497579"
+      "checksum": "53d1b80284b0bdf2816e4282b4686849"
     },
     "www/runtime-receipt.txt": {
-      "checksum": "d061ca1ca0b2950fd77ed5d8468485e8"
+      "checksum": "c048b26c2dc66133081aba8380de2241"
     },
     "www/styles.css": {
-      "checksum": "b7680e2541709f4855ca171b8b3b9120"
+      "checksum": "aa836c2d526da0733387072f32f05591"
     },
     "www/vendor/html-to-image-1.11.11.js": {
       "checksum": "1b01c7cd9fb375bd1fb395b3dfd31450"
