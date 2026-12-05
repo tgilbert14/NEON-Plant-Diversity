@@ -102,4 +102,14 @@ check(identical(ku, "total 1 <span class=\"unit-lc\">m²</span> cover (2024)"), 
 check(identical(as.character(keep_unit_case("native")), "native"), "keep_unit_case: a label without a unit changed")
 check(identical(as.character(keep_unit_case("a<b")), "a&lt;b"), "keep_unit_case: label not HTML-escaped")
 
+# 13. the satellite and terrain credits keep their words, joined without an em dash
+for (bm in c("Esri.WorldImagery", "Esri.WorldTopoMap")) {
+  a <- provider_attribution_middot(bm)
+  check(is.character(a) && grepl("^Tiles &copy; Esri &middot; ", a) && !grepl("&mdash;", a, fixed = TRUE) &&
+          !grepl("{attribution.", a, fixed = TRUE) && grepl("GIS User Community", a, fixed = TRUE),
+        "provider_attribution_middot(%s): got '%s'", bm, paste(a, collapse = ""))
+}
+check(is.null(provider_attribution_middot("CartoDB.Positron")), "provider_attribution_middot: a credit without an em dash was rewritten")
+check(is.null(provider_attribution_middot("No.Such.Provider")), "provider_attribution_middot: an unknown provider did not fall back to NULL")
+
 cat("ui-contract fixtures: PASS\n")

@@ -25,6 +25,37 @@ suppressPackageStartupMessages({
 # choices stay exactly as they are and any non-CARTO provider passes straight
 # through. Without the key it falls back to Esri's keyless grey canvas, clean,
 # but content-free past z16 at rural sites, so the cap keeps the zoom honest.
+#
+# leaflet-providers joins Esri's tile credits with an em dash (the HTML entity
+# &mdash; after "Tiles © Esri"). The credit stays word for word, read from the same provider
+# data the JS layer uses, joined with a middot like the grey-canvas credit
+# below. NULL keeps the provider's own credit if the lookup ever fails.
+provider_attribution_middot <- function(name) {
+  tryCatch({
+    details <- leaflet.providers::providers_default()$providers_details
+    parts <- strsplit(name, ".", fixed = TRUE)[[1]]
+    d <- details[[parts[1]]]
+    a <- d$options$attribution
+    if (length(parts) > 1) {
+      v <- d$variants[[parts[2]]]
+      if (is.list(v) && is.character(v$options$attribution)) a <- v$options$attribution
+    }
+    if (!(is.character(a) && length(a) == 1L && grepl("&mdash;", a, fixed = TRUE))) return(NULL)
+    # a credit passed from R reaches Leaflet as-is, so expand the provider's
+    # "{attribution.Esri}" placeholders here; anything unresolved keeps the default
+    for (i in 1:3) {
+      tok <- unique(regmatches(a, gregexpr("\\{attribution\\.[A-Za-z0-9]+\\}", a))[[1]])
+      if (!length(tok)) break
+      for (t in tok) {
+        rep <- details[[sub("^\\{attribution\\.([A-Za-z0-9]+)\\}$", "\\1", t)]]$options$attribution
+        if (!(is.character(rep) && length(rep) == 1L)) return(NULL)
+        a <- gsub(t, rep, a, fixed = TRUE)
+      }
+    }
+    if (grepl("{attribution.", a, fixed = TRUE)) return(NULL)
+    gsub("&mdash;", "&middot;", a, fixed = TRUE)
+  }, error = function(e) NULL)
+}
 add_suite_basemap <- function(map, basemap = "light_all", noWrap = FALSE) {
   variant <- switch(basemap,
     "light_all" = ,
@@ -32,9 +63,12 @@ add_suite_basemap <- function(map, basemap = "light_all", noWrap = FALSE) {
     "dark_all" = ,
     "CartoDB.DarkMatter" = "dark_all",
     NULL)
-  if (is.null(variant))
-    return(leaflet::addProviderTiles(map, basemap,
-      options = leaflet::providerTileOptions(noWrap = noWrap)))
+  if (is.null(variant)) {
+    opts <- leaflet::providerTileOptions(noWrap = noWrap)
+    attr <- provider_attribution_middot(basemap)
+    if (!is.null(attr)) opts$attribution <- attr
+    return(leaflet::addProviderTiles(map, basemap, options = opts))
+  }
   key <- Sys.getenv("CARTO_BASEMAP_KEY", "")
   if (nzchar(key)) {
     leaflet::addTiles(map,
