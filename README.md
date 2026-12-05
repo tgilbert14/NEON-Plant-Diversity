@@ -165,9 +165,14 @@ evaporative demand. Expected main driver: April to September rain. No clear link
   fixed bout and plot panel, with thin years left out.
 - 30 of 46 sites state no weather driver for species per quadrat (perennial understory does not turn
   over year to year) and the card says so.
-- In the monsoon desert (Santa Rita, Jornada) no result is shown yet. NEON surveys those sites in
-  spring and again after the summer rains, the two surveys follow different rain seasons, and the feed
-  does not carry the survey month until the next refresh.
+- In the monsoon desert (Santa Rita, Jornada) NEON surveys in spring and again after the summer rains,
+  and the two surveys follow different rain seasons. Since the December 2026 refresh the feed carries
+  each site's usual survey month, and the month picks the stated season. Santa Rita's yearly survey is
+  usually in August, so its card uses July to September rain: species per quadrat was higher in wetter
+  years, r = +0.78 over 8 years (2016 to 2023), suggestive. Jornada's is usually in April, so its card uses
+  October to March rain: r = +0.74 over 9 years (2015 to 2024), suggestive, and April to September rain is
+  one click away there with no clear link (r = +0.08). The other rain season is not tested at either site,
+  and at Santa Rita no weather driver is stated for introduced plants at a late-summer survey.
 - Under 6 usable years the card gives no correlation. It never says a driver causes a change.
 
 ## Data
@@ -176,9 +181,10 @@ evaporative demand. Expected main driver: April to September rain. No clear link
   [DP1.10058.001](https://data.neonscience.org/data-products/DP1.10058.001), basic package.
 - **Release pin:** RELEASE-2026, DOI [10.48443/9g4s-hq52](https://doi.org/10.48443/9g4s-hq52), named once in
   `R/plant_release.R`.
-- **Last refresh:** the bundles were built on 2026-10-26 by refresh run `40364543238` from a query spanning
-  2013-01 to the closed cutoff 2026-09-30 (neonUtilities 4.0.2). Records end in 2024; NEON's provisional 2025
-  bouts are not included. The full receipt is in [docs/PLANT-SOURCE-RECEIPT.md](docs/PLANT-SOURCE-RECEIPT.md).
+- **Last refresh:** the bundles were built on 2026-12-05 by refresh run `47556769286` from a query spanning
+  2013-01 to the closed cutoff 2026-11-30 (neonUtilities 4.0.1). Their rows are the same as the 2026-10-26
+  build's; this refresh added each bundle's per-visit effort table. Records end in 2024; NEON's provisional
+  2025 bouts are not included. The full receipt is in [docs/PLANT-SOURCE-RECEIPT.md](docs/PLANT-SOURCE-RECEIPT.md).
 - **Sites:** 46 of the 47 sites where NEON publishes this product. Pu'u Maka'ala (PUUM, Hawai'i) is not
   bundled yet: its nativity authority entries, NRCS reference lookup and environment overlay need their own
   build. NEON suspended field sampling for this product in 2026 (change log 110012) and ended field operations
@@ -221,7 +227,7 @@ Rscript -e 'shiny::runApp(".", port = 7411)'
 
 Then open <http://127.0.0.1:7411>. The app reads only the committed bundles and needs no NEON token. Only
 the map tiles come from the internet (Esri tiles, or CARTO when `CARTO_BASEMAP_KEY` is set). These commands
-were last run on 2026-12-04 with R 4.5.2 on macOS (arm64) and shiny 1.14.0. Connect Cloud installs the exact
+were last run on 2026-12-05 with R 4.5.2 on macOS (arm64) and shiny 1.14.0. Connect Cloud installs the exact
 versions pinned in `manifest.json` (for example bslib 0.11.0, plotly 4.12.0 and terra 1.8-50), which can
 differ from a local library.
 
@@ -290,7 +296,7 @@ R/source_receipt.R        the source receipt carried by bundles and exports
 R/site_metadata.R         site names, states and NEON domains
 R/ui_helpers.R            small markup helpers (labels, receipts, notices, scope chips)
 www/                      suite chrome (styles.css, app.js, pincards.js), plant.css, vendored JS, poster art
-data/sites/               46 per-site bundles, list(occ, ground, meta)
+data/sites/               46 per-site bundles, list(occ, ground, effort, meta)
 data/site_index.rds       national picker index (changes only at a refresh)
 data/site_card_index.rds  site-card headline: mean species per plot and its year (scripts/build_site_card_index.R)
 data/annual_signals.rds   annual feed for the Atlas (scripts/build_annual_signals.R, checked against a rebuild by CI)
@@ -315,7 +321,8 @@ AGENTS.md                 rules for automated contributors
 Each app is built on a different NEON data product. Plant Diversity supplies composition and invasion context.
 For the Atlas it publishes `data/annual_signals.rds` (suite contract `neon-annual-signals-v1`): per site and
 year, mean species per 1 m² quadrat and the introduced share of 1 m² cover, in the site's fixed bout, with the
-1 m² quadrat-visits behind each value and a `thin` flag for years below the effort floor. The feed is context;
+1 m² quadrat-visits behind each value, a `thin` flag for years below the effort floor, and each site's usual
+survey month for that bout (`survey_month`, known at all 46 sites from the December 2026 refresh). The feed is context;
 Driver votes still wait on an explicit sampled-opportunity ledger, a measured join, an independent adapter and
 old/new parity ([docs/DRIVER-KNOWLEDGE-PACKAGE.md](docs/DRIVER-KNOWLEDGE-PACKAGE.md)).
 

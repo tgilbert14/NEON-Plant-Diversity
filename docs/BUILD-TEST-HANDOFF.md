@@ -2,6 +2,50 @@
 
 This is the release boundary for Plant Diversity. A local success, a green deployment log, and a healthy public app are three different receipts; release requires all three.
 
+## 2026-12-05 23:07 UTC - [Claude] review of the December candidate `5309cd2` (branch `review/2026-12-candidate`)
+
+- Scope: the human review the `check` gate requires before candidate `5309cd2` (refresh run `47556769286`,
+  query through 2026-11-30) can merge; its PR #35 failed only that gate. The branch is the candidate commit
+  unchanged plus this review: the fifteen review surfaces, `docs/project-status.md` and a corrected runtime
+  receipt. No data file was edited.
+- Measured against master `9fa6709` from the committed bytes (R 4.5.2, macOS arm64, read-only): every site's
+  `occ` and `ground` tables are `identical()` to master's at 46 of 46 (1,369,471 and 451,058 rows, 1,574 plots,
+  5,840 species-level names). `scripts/review_refresh_rows.R` (no expected changed site) and
+  `scripts/review_refresh_candidate.R` pass, with every network total and per-site delta 0. Site-index values
+  are identical; only its six receipt attributes moved. Each bundle gains `effort` (32,202 rows, no invariant
+  failure, an effort row for each of the 12,323 occurrence plot-year-bouts at 1 m²), and
+  `data/annual_signals.rds` keeps its 876 rows and fills `survey_month` at 46 of 46; an independent recompute
+  agrees at every site.
+- Climate card, recomputed with the app's own functions (`clim_for_survey()`, `climate_driver_test()`,
+  `climate_card_lines()`) and read in Chromium against the local app on port 7431 (Playwright 1.62.1, no
+  console error): SRER, usual survey month August, July to September rain, r = +0.78, n = 8 (2016 to 2023),
+  p = 0.019, suggestive. JORN, April, October to March rain, r = +0.74, n = 9 (2015 to 2024), p = 0.028 and
+  0.056 over the card's two seasonal drivers, suggestive. Production shows the hold at both sites.
+- Runtime receipt: the bot commit's `www/runtime-receipt.txt` (`sha256:ab5bb6f9…`) does not match the
+  candidate's own files. The refresh hashes a staging directory with no `data/climate.rds` (`refresh-data.yml`,
+  the `cp -R data/env data/expected data/authority` line; the file arrived with PR #33), and
+  `scripts/write_release_receipts.mjs` does not require it. Dropping that one file from the candidate's 162-file
+  inventory reproduces the bot's value, and the same recomputation on master reproduces master's committed
+  receipt. `node ci/manifest.mjs fix` wrote `sha256:99eaa1b4…` and the one `manifest.json` checksum. PR #35 never
+  reached this check because the review gate stops `ci/test.sh` first. The workflow fix is left to the owner.
+- Cover: the `docs/index.html` footer now reads "requested through November 30, 2026; the records currently end
+  in 2024" (cover receipt `sha256:204b5128…`). The social card SVG and `og-image.png` are unchanged on purpose:
+  both facts the card states (RELEASE-2026, records through 2024) hold for this candidate, and a new image with
+  no changed fact would be an empty change. The review gate stays red on those two paths until the lead decides.
+- Local PASS: `BOOT_PORT=7431 bash ci/local.sh` exit 0 (actionlint 1.7.12; 17 shell and JavaScript files and
+  40 R files parse; handler and cover checks; science, portability, UI and 28 climate checks; search index and
+  annual signals equal a rebuild; both receipts; `verify_bundle.R`; offline source with 46 sites; boot; 161
+  manifest files). By hand, `git diff --quiet origin/master HEAD -- <path>` finds 13 of the 15 review paths
+  changed; the two unchanged are the SVG and the PNG.
+- Not verified: export and PDF parity on the candidate; WebKit and 375 px; the scheduled run `47524657662`'s
+  failure, whose log is truncated (the cause is taken from commit `532019b`); the package half of the manifest
+  check, which only CI runs.
+- Residual risk: `scripts/verify_bundle.R` does not require the `effort` table, so a later refresh without it
+  would pass and return the monsoon-desert cards to the hold. `data/driver_priors.csv`, which the card reads, is
+  not in the runtime receipt. The SRER caveat prints "P = 0.019" with a capital P.
+- Next, the lead's calls: the two art paths, and which PR carries the candidate. After the merge, `live` on the
+  merge commit and the deployed SHA recorded here.
+
 ## 2026-12-05 - [Claude] suite `check` and `live` workflows (branch `ci/check-live`)
 
 - `ci.yml` and `post-deploy.yml` are replaced by the suite's `check.yml` (job `check`) and `live.yml` (job

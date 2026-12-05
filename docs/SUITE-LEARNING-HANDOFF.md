@@ -1,8 +1,20 @@
 # Suite Learning Handoff
 
-App: Plant Diversity · pass 3 production closeout plus 2026-08-03, 2026-10-21 and 2026-10-26 source-refresh reviews
+App: Plant Diversity · pass 3 production closeout plus 2026-08-03, 2026-10-21, 2026-10-26 and 2026-12-05 source-refresh reviews
 
 This file is the reusable learning package for the next companion app and the final Driver Cascade synthesis.
+
+## 2026-12-05 refresh-review addendum (candidate `5309cd2`, run `47556769286`)
+
+- A fetch lane that lives on a package cache hides a dependency it can no longer resolve. The R 4.1.1 lane kept `neonUtilities` 4.x only from its cache; when the cache expired, a fresh resolve gave 2.4.3, below the token floor, and the scheduled run `47524657662` failed. The fetch now runs on the build's R 4.5.2 and dated snapshot (PR #32).
+- A recorded client version can go backwards when a lane moves to a dated snapshot: this receipt says `neonUtilities 4.0.1` where October's said 4.0.2. Review it as a provenance fact and let row identity show whether it mattered; here it moved nothing.
+- A test that asserts a field is absent from the committed bundles stops the first refresh that adds the field. Run `47547107958` built the candidate and then failed on "the committed SRER bundle has no survey month"; PR #34 builds both cases inside the test.
+- "Content changed" is not "observations changed". The content key named only `effort:<SITE>` at all 46 sites. The review proved the rows `identical()` per site, row order included, not only equal as multisets, and said plainly that the change is one new table.
+- A refresh can change what the app shows without moving a number. Filling the feed's `survey_month` lifts the climate card's hold at SRER and JORN; the review measured both cards with the app's own functions and read them in a browser before writing them anywhere.
+- The review gate requires the social card and OG image bytes to change with every source family. This candidate changes neither fact the card states (RELEASE-2026, records through 2024), so no honest change exists for those two files, and the pull request stays red on them until the lead decides (a gate that accepts a dated "reviewed, unchanged" entry, or an owner override).
+- New data needs its own gate. `scripts/verify_bundle.R` does not require the per-bundle `effort` table, so a later refresh without it would pass and quietly return the monsoon-desert cards to their hold.
+- Two builds that agree can agree on the same wrong receipt. The refresh hashes a staging copy of `data/`, PR #33 added `data/climate.rds` to the app without adding it to the stage, and the receipt script hashes whatever it finds, so both builds wrote a runtime receipt without that file and the determinism check passed. When a PR adds a runtime file, add it to the stage in the same PR, and check the receipt against the promoted tree (`node scripts/write_release_receipts.mjs --check`) before publishing.
+- Classification: `app-local` (climate card result, cover footer), `suite-platform` (fetch lane on a dated snapshot, tests that read committed bundles, the art-byte gate, the receipt stage), `scientific-contract` (the effort table and `survey_month` take effect). Driver disposition stays `CONTEXT / HOLD DRIVER INGESTION / NO DRIVER BYTE CHANGE`; the effort table is raw material for the sampled-opportunity gate but has not been reviewed as that ledger.
 
 ## 2026-10-26 finish-pass addendum (RELEASE-2026 candidate, PR #26)
 
