@@ -195,8 +195,8 @@ jobs:
       source_digest: ${{ steps.source_digest.outputs.source_digest }}
       neon_utilities_version: ${{ steps.fetch_runtime.outputs.neon_utilities_version }}
     env:
-      RSPM: https://packagemanager.posit.co/cran/__linux__/jammy/2024-12-31
-      RENV_CONFIG_REPOS_OVERRIDE: https://packagemanager.posit.co/cran/__linux__/jammy/2024-12-31
+      RSPM: https://packagemanager.posit.co/cran/__linux__/jammy/2026-07-15
+      RENV_CONFIG_REPOS_OVERRIDE: https://packagemanager.posit.co/cran/__linux__/jammy/2026-07-15
     steps:
       - uses: actions/checkout@de0fac2e4500dabe0009e67214ff5f5447ce83dd # v6.0.2
         with:
@@ -204,14 +204,15 @@ jobs:
           fetch-depth: 1
           persist-credentials: false
 
-      # No dated `cran:` here yet. On R 4.1.1 the 2024-12-31 snapshot alone gives
-      # neonUtilities 2.4.3, below the auth floor, and the 2026-07-15 snapshot alone
-      # needs R >= 4.2 for duckdb and duckdbfs (imports of neonUtilities 4.0.1). The
-      # live CRAN entry stays until a dated pair is proven by a full refresh run.
+      # Same runtime and dated snapshot as the build job and the rest of the suite.
+      # The old R 4.1.1 lane leaned on a package cache: once it expired (2026-12-05)
+      # pak could only resolve neonUtilities 2.4.3, below the token floor, because
+      # neonUtilities 4.x imports duckdb and duckdbfs, which need R 4.2 or newer.
       - uses: r-lib/actions/setup-r@d3c5be51b12e724e68f33216ca3c148b66d5f0b6 # v2
         with:
-          r-version: '4.1.1'
+          r-version: '4.5.2'
           use-public-rspm: false
+          cran: https://packagemanager.posit.co/cran/__linux__/jammy/2026-07-15
 
       - name: Install fetch-only dependencies
         uses: r-lib/actions/setup-r-dependencies@d3c5be51b12e724e68f33216ca3c148b66d5f0b6 # v2
@@ -219,10 +220,7 @@ jobs:
           packages: neonUtilities, dplyr, tibble, tidyr, stringr, RColorBrewer
           pak-version: stable
           dependencies: '"hard"'
-          # pak resolves the newest CRAN neonUtilities (the dated RSPM lane only seeds
-          # the rest of the fetch closure); the next step asserts the auth floor.
-          cache-version: plant-diversity-fetch-r411-neonutilities-v3
-          cache: always
+          cache-version: plant-diversity-fetch-r452-2026-07-15-v1
           install-pandoc: 'false'
           install-quarto: 'false'
 

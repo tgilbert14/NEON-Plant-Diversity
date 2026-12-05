@@ -1,7 +1,7 @@
 #!/usr/bin/env Rscript
 
 # Fetch a complete, explicit-vintage raw candidate for DP1.10058.001.
-# This is a fetch-runtime script only: release automation runs it under R 4.1.1
+# This is a fetch-runtime script only: release automation runs it under R 4.5.2
 # into a new staging directory and never gives that job repository write access.
 
 suppressPackageStartupMessages(library(neonUtilities))
