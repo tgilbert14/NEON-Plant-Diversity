@@ -2,6 +2,67 @@
 
 This is the release boundary for Plant Diversity. A local success, a green deployment log, and a healthy public app are three different receipts; release requires all three.
 
+## 2026-12-05 01:13 UTC - [Claude] polish pass: tested, fixed, simplified (branch `polish/2026-12-cleanup`)
+
+- Scope: the December polish brief (prove it works, fix what is broken, check the refresh loop, simplify,
+  polish) plus a README walkthrough and repo hygiene. The branch starts at PR #26's head `bd2a391` and merges
+  after it.
+- Known faults on master `d2b9f56`: no page `<title>` or `lang` (the browser tab showed the Connect UUID),
+  `keepInView = TRUE` on the picker popup, and em dashes in the cover `<title>` and in UI strings. PR #26 fixes
+  all three. On this branch the UI contract test checks the served `<title>` and `lang`, and no em dash is left
+  in a shipped string.
+- Fixes on this branch:
+  - Loading and navigation: the loaded site opens on its hero and first chart (`3e506bc`, `6a115c4`); the tab
+    menu closes after a switch made from code, and a hero tile tap shows its tab (`f97988f`); the scope chips
+    render while their tab is hidden, because Shiny 1.14 left an empty inline output unrendered until it
+    scrolled into view (`0e6888c`).
+  - Copy and labels: the search prompt, the NEON notice colon, sentence case and m² units (`3975555`);
+    sentences with mixed markup stay in one flex item (`331e4b6`); units stay lower case in upper-cased tile
+    labels and habitat classes read as words (`5207701`); the hero shows "9.6%" (`e6ac688`); "4 context
+    series", not "seriess" (`5cdcfcf`).
+  - Charts and map: design-break and association labels no longer overlap (`f117421`, `4cc29be`); species and
+    ground-cover labels fit a phone (`b5b8ae7`); one legend swatch when every plot shares a value (`6e914b5`);
+    the Esri basemap credits use a middot instead of an em dash, and R expands the leaflet-providers
+    `{attribution.X}` placeholders (`5b890d3`).
+  - Console: the SweetAlert2 toast option it rejected is gone (`310ca68`).
+  - Shared chrome, edited in place: three small faults in `www/styles.css` (`b9237b7`).
+  - Environment tab: an empty context scan now says why. The plant signal is the same every year (0%
+    introduced cover at BARR, BONA, DEJU, GRSM, HEAL, NIWO and TEAK), no context series has six complete
+    matching years (8 to 12 sites per plant signal), or the matched years do not vary (% introduced at OSBS).
+    A series picked in the menu draws its raw history even then (`c552eae`). The scan, its six-year floor and
+    the permutation null are unchanged.
+  - Refresh: the publisher writes a `::warning::` and a step-summary line when it replaces a waiting
+    candidate on `automation/plant-diversity-data-refresh` (`00281ef`).
+- Removed, each with zero references by grep and a clean gate run and walk afterwards: `tier_badge()`
+  (`6a18951`), the one-time `scripts/fix_bundles_altrep.R` (`9011a78`), the finished June
+  `docs/_parity_plan.md`, which also held a local path (`3c9fee0`), and `data-sample/env_demo.csv`, a synthetic
+  JORN demo outside the manifest (`21d55c4`).
+- Docs: the README follows the Small Mammal model, with a seven-step walkthrough and twelve screenshots in
+  `assets/`, each under 400 KB (`da8a30e`, `56504c1`); em dashes and a local path are gone from the docs
+  touched (`3c9fee0`).
+- Local PASS (R 4.5.2, macOS arm64; shiny 1.14.0, bslib 0.12.0, plotly 4.12.1, where the manifest pins bslib
+  0.11.0 and plotly 4.12.0): parse, `test_science_contracts.R`, `test_ui_contracts.R` (fixtures added for the
+  new helpers), `test_build_script_portability.R`, `test_raw_portability.R`, the handler check,
+  `check_cover.mjs`, `node --check` on both scripts, the offline app source and `git diff --check`.
+  `verify_bundle.R` failed only on the manifest checksums of the edited files until the release bytes were
+  promoted from CI.
+- Browser walk (Playwright 1.62.1, Chromium, the local app on port 7411, at the last code commit `5cdcfcf`):
+  SRER, STER and the sparse BARR, ten tabs each at 1440 and 375 px, 60 tab visits. No console error, no failed
+  request except 8 aborted tile loads at 375 px, no element wider than the viewport, no 0-width widget.
+  Picker contract B passed (HARV picked on the map: state MA, site HARV, `?site=HARV`). Eleven downloads per
+  width are non-empty: the all-data ZIP (625,637 bytes, 13 entries), the PDF report (51,963 bytes), eight CSV
+  exports and the species-area PNG, which decodes. Slowest tab: Native vs invasive at SRER, 2.0 to 2.6 s over
+  three timed loads. The environment empty states were read at BARR, BART, OSBS and SRER.
+- Refresh loop: the scheduled runs on 2026-10-31 and 2026-11-07, 14, 21 and 28 all succeeded. Only 11-07 fell
+  in the first week; it pushed candidate `33ece13` (52 files, provenance only, no row or metric change, built
+  before the release pin). Master's workflow has no tracking-issue job, so nothing announced it; PR #26 adds
+  the issue, the release watch and a no-op on unchanged content. Verdict: do not merge `33ece13`; PR #26's
+  RELEASE-2026 candidate supersedes it.
+- Not verified: WebKit; the live app after merge (Connect still serves master `d2b9f56`); the pinned bslib
+  and plotly versions; a screen reader.
+- Next: merge PR #26 with a merge commit, then this branch; Connect republishes; post-deploy smoke; record the
+  deployed SHA here.
+
 ## 2026-10-26 17:47 UTC - [Claude Opus 5.5] finish pass: audit closeout and RELEASE-2026 candidate (PR #26)
 
 - Scope: every 2026-10-18 audit finding located in this repo (finish ledger key `plant-diversity`), the

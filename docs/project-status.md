@@ -1,6 +1,6 @@
 # Project status
 
-Last updated 2026-10-26.
+Last updated 2026-12-04.
 
 ## Current state
 
@@ -38,6 +38,9 @@ Last updated 2026-10-26.
   check required, no force-push or deletion (DEPLOY.md).
 - Decide whether PUUM (Pu'u Maka'ala, Hawai'i) joins the bundle (see below).
 - Decide whether the NEON Site Explorer joins the in-app suite registry.
+- Set the repository About box (description, homepage, topics; proposed in the
+  2026-12 polish PR) and delete the stale branch
+  `claude/small-mammal-startup-errors-6njsim`. The repo has no LICENSE file.
 - RELEASE-2027: when NEON publishes it, the release watch opens an issue. Moving
   to it is a reviewed change to `R/plant_release.R` plus a full refresh through
   the review branch.
@@ -58,6 +61,20 @@ Last updated 2026-10-26.
   duplicate occurrence rows and 921 ground rows were dropped, six site-index
   introduced-cover values moved by 0.1 to 0.5 points, and SRER stays at 203
   species, 33 plots and 9.6% introduced cover.
+
+## This round (2026-12)
+
+- Branch `polish/2026-12-cleanup`, stacked on PR #26 (merge #26 first): fixes
+  to site loading, tab navigation, scope chips, labels and units, chart labels
+  on phones, the plot-map legend, the basemap credits and a console error. The
+  environment tab now says why no association is scanned at a site. The refresh
+  publisher warns when it replaces a waiting candidate. Removed an unused
+  helper, a one-time repair script, the June parity plan and an unused demo CSV.
+  The README walks through the app in seven steps with screenshots. No
+  statistic, estimator, QC rule, schema or data bundle changed.
+- The review branch `automation/plant-diversity-data-refresh` holds candidate
+  `33ece13` from 2026-11-07: provenance only, built before the release pin. Do
+  not merge it; PR #26's candidate supersedes it.
 
 ## Deliberately deferred
 
