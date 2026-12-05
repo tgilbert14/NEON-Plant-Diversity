@@ -29,8 +29,9 @@ This is the release boundary for Plant Diversity. A local success, a green deplo
   - Environment tab: an empty context scan now says why. The plant signal is the same every year (0%
     introduced cover at BARR, BONA, DEJU, GRSM, HEAL, NIWO and TEAK), no context series has six complete
     matching years (8 to 12 sites per plant signal), or the matched years do not vary (% introduced at OSBS).
-    A series picked in the menu draws its raw history even then (`c552eae`). The scan, its six-year floor and
-    the permutation null are unchanged.
+    A series picked in the menu draws its raw history even then (`c552eae`), and the two empty context CSVs
+    carry the same reason in their `note` column (`2f0312d`). The scan, its six-year floor and the
+    permutation null are unchanged.
   - Refresh: the publisher writes a `::warning::` and a step-summary line when it replaces a waiting
     candidate on `automation/plant-diversity-data-refresh` (`00281ef`).
 - Removed, each with zero references by grep and a clean gate run and walk afterwards: `tier_badge()`
@@ -46,13 +47,14 @@ This is the release boundary for Plant Diversity. A local success, a green deplo
   `check_cover.mjs`, `node --check` on both scripts, the offline app source and `git diff --check`.
   `verify_bundle.R` failed only on the manifest checksums of the edited files until the release bytes were
   promoted from CI.
-- Browser walk (Playwright 1.62.1, Chromium, the local app on port 7411, at the last code commit `5cdcfcf`):
+- Browser walk (Playwright 1.62.1, Chromium, the local app on port 7411, at the last code commit `2f0312d`):
   SRER, STER and the sparse BARR, ten tabs each at 1440 and 375 px, 60 tab visits. No console error, no failed
   request except 8 aborted tile loads at 375 px, no element wider than the viewport, no 0-width widget.
   Picker contract B passed (HARV picked on the map: state MA, site HARV, `?site=HARV`). Eleven downloads per
   width are non-empty: the all-data ZIP (625,637 bytes, 13 entries), the PDF report (51,963 bytes), eight CSV
   exports and the species-area PNG, which decodes. Slowest tab: Native vs invasive at SRER, 2.0 to 2.6 s over
-  three timed loads. The environment empty states were read at BARR, BART, OSBS and SRER.
+  three timed loads. The environment empty states and both context CSVs were read at BARR, BART, OSBS and
+  SRER.
 - Refresh loop: the scheduled runs on 2026-10-31 and 2026-11-07, 14, 21 and 28 all succeeded. Only 11-07 fell
   in the first week; it pushed candidate `33ece13` (52 files, provenance only, no row or metric change, built
   before the release pin). Master's workflow has no tracking-issue job, so nothing announced it; PR #26 adds

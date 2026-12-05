@@ -98,7 +98,8 @@ introduced cover or richness. The selected plot glows gold.
 **Short-record context.** Each site's annual plant estimates sit beside complete co-located NEON climate and
 phenology years (precipitation, air temperature, flowering, green-up). The scan reports Spearman correlations
 at lags of 0 to 2 years with a circular-shift p-value over the whole search. It draws no fitted line and
-never feeds the Atlas.
+never feeds the Atlas. Where nothing can be scanned (a plant signal that is the same every year, or no
+context series with six matching years), the tab says which.
 
 ![The Short-record context tab for SRER: "No clear pattern" between % introduced cover and air temperature (r -0.83, 1-year lead, 6 survey years, permutation p = 0.22), marked descriptive only, with a note that this r is the largest of 3 context series × 3 screened lags.](assets/short-record-context.jpg)
 
