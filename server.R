@@ -358,17 +358,23 @@ server <- function(input, output, session) {
       f <- CLIM_FEED[CLIM_FEED$site == s & CLIM_FEED$signal == response, , drop = FALSE]
       if (nrow(f)) f[order(f$year), , drop = FALSE] else NULL
     })
+    survey_month <- reactive({ s <- rv$site; if (is.null(s)) NA else unname(CLIM_SURVEY_MONTH[s]) %||% NA })
     test <- reactive({
       s <- rv$site; f <- feed()
       if (is.null(s) || is.null(f) || is.null(CLIM)) return(NULL)
       y <- f[!f$thin & is.finite(f$value), c("year", "value"), drop = FALSE]
-      tryCatch(climate_driver_test(CLIM, s, response, y, explore = CLIM_EXPLORE), error = function(e) NULL)
+      # the usual survey month picks the rain season in the monsoon desert
+      tryCatch(climate_driver_test(clim_for_survey(CLIM, s, response, survey_month()), s, response, y,
+                                   explore = CLIM_EXPLORE), error = function(e) NULL)
+    })
+    survey_note <- reactive({
+      s <- rv$site; if (is.null(s) || is.null(CLIM)) return(NULL)
+      clim_survey_note(climate_setting(CLIM, s)$setting, response, survey_month())
     })
     lines <- reactive(climate_card_lines(test(), noun, plural, up = "was higher", down = "was lower"))
     hold <- reactive({
       s <- rv$site; f <- feed(); if (is.null(s) || is.null(f) || is.null(CLIM)) return(NULL)
-      clim_hold_reason(climate_setting(CLIM, s)$setting, clim_feed_bout(f$note),
-                       unname(CLIM_SURVEY_MONTH[s]) %||% NA)
+      clim_hold_reason(climate_setting(CLIM, s)$setting, clim_feed_bout(f$note), survey_month())
     })
 
     output[[id("climateDriver")]] <- renderUI({
@@ -384,6 +390,7 @@ server <- function(input, output, session) {
         div(class = "ec-clim-line ec-clim-setting", ln$setting),
         if (!is.null(ln$driver)) div(class = "ec-clim-line ec-clim-driver", ln$driver),
         if (!is.null(ln$caveat)) div(class = "ec-clim-line ec-clim-caveat", ln$caveat),
+        if (!is.null(survey_note())) div(class = "ec-clim-line ec-clim-caveat", survey_note()),
         div(class = "ec-clim-more",
           actionLink(id("climDetail"), "Why this driver, and the years behind it")))
     })
@@ -459,6 +466,7 @@ server <- function(input, output, session) {
         easyClose = TRUE, size = "l", footer = modalButton("Close"),
         tags$p(tags$b(ln$setting)),
         if (!is.null(why_row)) tags$p(tags$b("Why this driver. "), paste0(sub("\\.$", "", why_row$reason), ". "), src),
+        if (!is.null(survey_note())) tags$p(class = "clim-note", survey_note()),
         if (!is.null(cp)) tagList(
           plotlyOutput(id("climScatter"), height = "320px"),
           tags$p(class = "clim-note",

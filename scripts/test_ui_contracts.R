@@ -172,6 +172,35 @@ check(is.character(held) && grepl("survey bout 2", held, fixed = TRUE) && !grepl
 check(is.null(clim_hold_reason("monsoon_desert", 2L, 8L)) && is.null(clim_hold_reason("grassland_savanna", 2L, NA)) &&
         is.null(clim_hold_reason("monsoon_desert", NA_integer_, NA)),
       "clim_hold_reason holds a card it should show")
+# once the month is known it picks the rain season: monsoon rain for a late-summer
+# survey, winter rain for a spring one, and never both on one card
+pri_of <- function(b, r) climate_priors_for(b, "SRER", r)
+late <- pri_of(clim_for_survey(CLIM, "SRER", "plant_richness_m2", 8L), "plant_richness_m2")
+spring <- pri_of(clim_for_survey(CLIM, "SRER", "plant_richness_m2", 4L), "plant_richness_m2")
+check(identical(late$driver, "precip_monsoon") && identical(late$tier, "lead") &&
+        identical(spring$driver, "precip_winter") && identical(spring$tier, "lead"),
+      "clim_for_survey does not match the stated rain season to the survey month")
+intro_late <- pri_of(clim_for_survey(CLIM, "SRER", "plant_intro_pct", 8L), "plant_intro_pct")
+intro_spring <- pri_of(clim_for_survey(CLIM, "SRER", "plant_intro_pct", 4L), "plant_intro_pct")
+check(identical(intro_late$tier, "none") && grepl("late summer", intro_late$reason) &&
+        identical(intro_spring$driver, "precip_winter"),
+      "the winter-annual row for introduced cover is not set aside at a late-summer survey")
+check(identical(clim_for_survey(CLIM, "SRER", "plant_richness_m2", NA), CLIM) &&
+        identical(clim_for_survey(CLIM, "KONZ", "plant_richness_m2", 8L), CLIM) &&
+        identical(pri_of(CLIM, "plant_richness_m2")$driver, c("precip_winter", "precip_monsoon")),
+      "clim_for_survey changed a bundle it should leave alone, or the shared table")
+late_test <- climate_driver_test(clim_for_survey(CLIM, "SRER", "plant_richness_m2", 8L), "SRER", "plant_richness_m2",
+                                 CLIM_FEED[CLIM_FEED$site == "SRER" & CLIM_FEED$signal == "plant_richness_m2" & !CLIM_FEED$thin,
+                                           c("year", "value")], explore = CLIM_EXPLORE, nperm = 300L)
+check(identical(late_test$links$driver[late_test$links$role == "lead"], "precip_monsoon") &&
+        !"precip_winter" %in% late_test$links$driver[late_test$links$role != "explore"],
+      "SRER late-summer card does not lead with monsoon rain alone")
+check(grepl("August", clim_survey_note("monsoon_desert", "plant_richness_m2", 8L)) &&
+        grepl("winter rain", clim_survey_note("monsoon_desert", "plant_richness_m2", 4L)) &&
+        is.null(clim_survey_note("monsoon_desert", "plant_intro_pct", 8L)) &&
+        is.null(clim_survey_note("grassland_savanna", "plant_richness_m2", 8L)) &&
+        is.null(clim_survey_note("monsoon_desert", "plant_richness_m2", NA)),
+      "clim_survey_note is wrong about when it speaks")
 lp <- label_positions(c(248, 258, 24, 455), c(-3.9, -4.2, -4.2, 23.8))
 check(lp[1] != lp[2] && identical(label_positions(10, 3), "top center"),
       "label_positions puts the years of close points on different sides")
