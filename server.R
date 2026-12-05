@@ -979,7 +979,7 @@ server <- function(input, output, session) {
     reach <- if (gap > 0) sprintf("The species was detected in <b>%d</b> more plot%s at the broader 400 m\U00B2 grain than in sampled 1 m\U00B2 quadrats (%s). Review detectability, patchiness, and sampling support before interpreting the gap; it is not evidence of temporal spread.",
                                   gap, ifelse(gap == 1, "", "s"), if (length(broader_only)) paste(broader_only, collapse = ", ") else "n/a")
              else "Every plot-level detection was also represented at the finest sampled 1 m\U00B2 grain. This describes cross-scale occurrence only, not trend or impact."
-    tile <- function(v, l) div(class = "qc-tile", div(class = "qc-tile-v", v), div(class = "qc-tile-l", l))
+    tile <- function(v, l) div(class = "qc-tile", div(class = "qc-tile-v", v), div(class = "qc-tile-l", keep_unit_case(l)))
     showModal(modalDialog(
       title = tagList(bs_icon("search"), HTML(sprintf(" <i>%s</i>", sp))),
       size = "l", easyClose = TRUE,
@@ -1292,8 +1292,10 @@ server <- function(input, output, session) {
     p <- plot_ly()
     for (k in keys) {
       sub <- pts[pts$key == k, ]
+      # NLCD keys are camelCase codes ("woodyWetlands"); the legend spells them out
+      k_lab <- if (keycol == "nlcdClass" && !(k %in% c("Other", "n/a"))) humanize_code(k) else k
       p <- p %>% add_trace(data = sub, x = ~richness, y = ~piv, type = "scatter", mode = "markers",
-        name = k, customdata = ~tip, showlegend = TRUE,
+        name = k_lab, customdata = ~tip, showlegend = TRUE,
         marker = list(color = unname(kpal[k]), size = 13, opacity = 0.82, line = list(color = "#fff", width = 0.8)),
         text = ~paste0("plot ", short, " · ", richness, " spp / 400 m² (", gy, ")"),
         hovertemplate = paste0("%{text}<br>%{y:.1f}% introduced cover (1 m², ", qy, ")<extra></extra>"))
@@ -1378,7 +1380,7 @@ server <- function(input, output, session) {
     psc <- if (in_q) plot_species_cover(rv$cover[rv$cover$plotID == pid, , drop = FALSE],
       units = attr(rv$cover, "sampled_units", exact = TRUE)) else NULL
     sa <- species_area_plot(rv$snap, pid)
-    tile <- function(v, l) div(class = "qc-tile", div(class = "qc-tile-v", v), div(class = "qc-tile-l", l))
+    tile <- function(v, l) div(class = "qc-tile", div(class = "qc-tile-v", v), div(class = "qc-tile-l", keep_unit_case(l)))
     pivbar <- if (!in_q || !is.finite(row$total_cover %||% NA_real_)) p(class = "qc-cap-note", sentence_case(no_q_txt), ".") else {
       nat <- ifelse(is.na(row$native_cover), 0, row$native_cover); intro <- ifelse(is.na(row$intro_cover), 0, row$intro_cover)
       tot <- nat + intro; np <- if (tot>0) round(100*nat/tot) else 0; ip <- 100 - np
@@ -1392,7 +1394,7 @@ server <- function(input, output, session) {
         div(div(class = "qc-id", short_plot(pid),
               if (!is.na(row$pct_introduced) && row$pct_introduced >= 10)
                 span(class = "ds-warn", bs_icon("shield-exclamation"), " invaded")),
-            div(class = "qc-sci", sprintf("NEON plot · %s · %s", row$plotType %||% "", row$nlcdClass %||% "")),
+            div(class = "qc-sci", sprintf("NEON plot · %s · %s", row$plotType %||% "", humanize_code(row$nlcdClass %||% ""))),
             div(class = "qc-sci qc-events", sprintf("Richness: %s · Cover: %s", ev_label("grain"),
               if (in_q) ev_label("cover") else no_q_txt))),
         div(class = "qc-head-badges", glow_badge(paste0(row$richness, " species"), DDL$green))),

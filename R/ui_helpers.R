@@ -69,14 +69,22 @@ short_taxon_label <- function(x) {
   out
 }
 
-# NEON ground-cover codes are camelCase field values; spell them as words for
-# chart labels. humanize_code("biocrustLightCyanobacteria") ->
-# "biocrust light cyanobacteria"
+# NEON ground-cover and NLCD codes are camelCase field values; spell them as
+# words for chart labels. humanize_code("biocrustLightCyanobacteria") ->
+# "biocrust light cyanobacteria"; the CSVs keep NEON's codes.
 humanize_code <- function(x) {
   x <- as.character(x)
   out <- tolower(gsub("([a-z])([A-Z])", "\\1 \\2", x))
   out[is.na(x)] <- NA_character_
   out
+}
+
+# Tile labels are upper-cased by CSS, which turns "m²" into "M²" (square
+# megametres). Escape the label and wrap each unit so .unit-lc keeps it lower
+# case: keep_unit_case("total 1 m² cover") -> total 1 <span class="unit-lc">m²</span> cover
+keep_unit_case <- function(x) {
+  x <- htmltools::htmlEscape(as.character(x))
+  htmltools::HTML(gsub("m²", "<span class=\"unit-lc\">m²</span>", x, fixed = TRUE))
 }
 
 # Short source receipt for the hero band. The visible text carries the record

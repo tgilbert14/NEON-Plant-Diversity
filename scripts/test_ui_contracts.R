@@ -92,5 +92,14 @@ check(identical(st[6], "Aristida purpurea var. longiseta") && identical(st[c(5, 
 check(identical(humanize_code(c("biocrustLightCyanobacteria", "litter", NA)),
                 c("biocrust light cyanobacteria", "litter", NA)),
       "humanize_code: got '%s'", paste(humanize_code(c("biocrustLightCyanobacteria", "litter", NA)), collapse = "' / '"))
+check(identical(humanize_code(c("shrubScrub", "emergentHerbaceousWetlands")),
+                c("shrub scrub", "emergent herbaceous wetlands")),
+      "humanize_code: NLCD classes did not read as words")
+
+# 12. an upper-cased tile label keeps its unit lower case, and stays escaped
+ku <- as.character(keep_unit_case("total 1 m² cover (2024)"))
+check(identical(ku, "total 1 <span class=\"unit-lc\">m²</span> cover (2024)"), "keep_unit_case: got '%s'", ku)
+check(identical(as.character(keep_unit_case("native")), "native"), "keep_unit_case: a label without a unit changed")
+check(identical(as.character(keep_unit_case("a<b")), "a&lt;b"), "keep_unit_case: label not HTML-escaped")
 
 cat("ui-contract fixtures: PASS\n")

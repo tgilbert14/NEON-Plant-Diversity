@@ -434,3 +434,6 @@
 /* the plot picker now opens the Plot Profile tab instead of sitting above the
    site hero: full width of the tab, spaced from the profile below */
 #mainTabsWrap .plot-picker-wrap { max-width: none; margin: 4px 0 16px; }
+
+/* units inside upper-cased labels stay lower case ("m²", never "M²") */
+.unit-lc { text-transform: none; }
