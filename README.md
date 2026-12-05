@@ -233,8 +233,8 @@ Posit Connect Cloud serves the app from `master`, and GitHub Pages serves the co
   and cover checks, compares the search index with a rebuild of the committed bundles, checks the release
   receipts, runs `verify_bundle.R`, starts the app and loads its first page, and checks `manifest.json`.
   [`ci/README.md`](ci/README.md) explains each step. Before you push, run the same steps with
-  `bash ci/local.sh`. If you changed a file the app publishes, run `node scripts/write_release_receipts.mjs`
-  and then `node ci/manifest.mjs fix`, and commit the receipts and `manifest.json` with the change.
+  `bash ci/local.sh`. If you changed a file the app publishes, run `node ci/manifest.mjs fix`
+  (it rewrites the release receipts, then the manifest) and commit the receipts and `manifest.json` with the change.
 - **`live`** runs after every push to `master`. It waits until Connect and Pages serve the committed runtime
   and cover receipts, checks the page title and language, and loads SRER in a headless browser; a failure
   opens a "Production health" issue.

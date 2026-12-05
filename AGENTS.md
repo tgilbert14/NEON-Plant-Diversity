@@ -56,9 +56,9 @@ state before changing release bytes.
    One workflow, `check` (`.github/workflows/check.yml`; `ci/README.md` explains
    each step), has to pass, and `bash ci/local.sh` runs the same steps before you
    push. After changing, adding or removing a published file, run
-   `node scripts/write_release_receipts.mjs`, then `node ci/manifest.mjs fix`, and
-   commit `www/runtime-receipt.txt` (and `docs/cover-receipt.txt` for a cover
-   change) and `manifest.json` with the change; no R is needed. `check` compares
+   `node ci/manifest.mjs fix` (it rewrites the release receipts first, then the
+   manifest) and commit `www/runtime-receipt.txt` (and `docs/cover-receipt.txt`
+   for a cover change) and `manifest.json` with the change; no R is needed. `check` compares
    the manifest's package names, versions and sources with what it installs from
    the dated snapshot, ignoring build stamps, and compares the search index with a
    rebuild as R objects.

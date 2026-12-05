@@ -41,14 +41,13 @@ For this candidate, refresh run `40364543238` (`workflow_dispatch` from the code
 
 Do not merge to master while a refresh run is between its fetch and its publish. The first dispatch of the 2026-10-21 refresh, run `39542458760`, built the same candidate, but PR #22 merged mid-run and the publisher refused to push a branch built on a stale base. That guard is correct and must stay; the fix is to rerun the refresh on the new master, as run `39546911504` did.
 
-Derived release bytes are never edited by hand. After changing, adding or removing a published file, run `node scripts/write_release_receipts.mjs` and then `node ci/manifest.mjs fix`, and commit `www/runtime-receipt.txt`, `docs/cover-receipt.txt` and `manifest.json` with the change. Neither needs R. If `check` reports a real package difference, its failed step prints the commands that fetch the manifest that run built.
+Derived release bytes are never edited by hand. After changing, adding or removing a published file, run `node ci/manifest.mjs fix` and commit `www/runtime-receipt.txt`, `docs/cover-receipt.txt` and `manifest.json` with the change. It runs `node scripts/write_release_receipts.mjs` first (the `PRE_FIX` line in `ci/app.conf`) and needs no R. If `check` reports a real package difference, its failed step prints the commands that fetch the manifest that run built.
 
 ## Manifest contract
 
 File checksums need no R:
 
 ```sh
-node scripts/write_release_receipts.mjs
 node ci/manifest.mjs fix
 Rscript --vanilla scripts/verify_bundle.R
 ```
