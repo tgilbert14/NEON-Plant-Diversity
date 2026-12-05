@@ -1070,6 +1070,12 @@ server <- function(input, output, session) {
                         MIN_ENV_YEARS),
          short = "No context series lines up with enough survey years")
   })
+  # the note an empty context export carries: the reason the tab shows
+  env_export_note <- function(e) {
+    if (is.null(e)) return("No co-located environmental data is bundled for this site.")
+    env_no_scan_reason()$long %||%
+      sprintf("Fewer than %d registered survey years here, too few to scan context associations.", MIN_ENV_YEARS)
+  }
 
   # ---- Short-record context exports (matched annual series + scan) ----------
   output$envSeriesCsv <- downloadHandler(
@@ -1097,7 +1103,7 @@ server <- function(input, output, session) {
         }
       }
       if (!nrow(out))
-        out <- data.frame(note = "Too few year-matched survey years to build a climate-vs-vegetation series for this site.")
+        out <- data.frame(note = env_export_note(e))
       utils::write.csv(out, file, row.names = FALSE, na = "")
     }, contentType = "text/csv")
 
@@ -1126,7 +1132,7 @@ server <- function(input, output, session) {
         out <- out[order(-abs(out$spearman_r)), , drop = FALSE]
       }
       if (!nrow(out))
-        out <- data.frame(note = "No complete co-located context series, or too few registered survey years, to scan associations for this site.")
+        out <- data.frame(note = env_export_note(e))
       utils::write.csv(out, file, row.names = FALSE, na = "")
     }, contentType = "text/csv")
 
