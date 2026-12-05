@@ -54,7 +54,16 @@ This is the release boundary for Plant Diversity. A local success, a green deplo
   new helpers), `test_build_script_portability.R`, `test_raw_portability.R`, the handler check,
   `check_cover.mjs`, `node --check` on both scripts, the offline app source and `git diff --check`.
   `verify_bundle.R` failed only on the manifest checksums of the edited files until the release bytes were
-  promoted from CI.
+  promoted from CI; on the promoted bytes it passes, and so does `write_release_receipts.mjs --check`.
+- Release bytes (`ec0d97d`): CI run `47462698025` at `e2a0c05` passed every gate and failed only at "Require
+  committed release bytes". Its artifact `plant-diversity-release-candidate-e2a0c058d97b3ad6bd68b05be8495a7396bfd975`
+  was promoted byte for byte. `manifest.json` changes only in the checksums of the nine edited runtime files
+  and the runtime receipt, in glue's `Built` stamp (Posit rebuilt that binary in the snapshot on 2026-12-01)
+  and in pak install metadata for plotly at the same 4.12.0. No package version changed: R 4.5.2, 91
+  packages, shiny 1.14.0, bslib 0.11.0, plotly 4.12.0, terra 1.8-50, no neonUtilities.
+  `data/search_index.rds` and `docs/cover-receipt.txt` are unchanged. Runtime receipt
+  `sha256:33f9e0e08be37fd023c7a633422984608aa0e88afc37ca86c016420126ad4ea7`; cover receipt
+  `sha256:83cb694f36278736d9200a2fdfaf4e8043b7f7ea5ef476582ac910895dcdfb40`.
 - Browser walk (Playwright 1.62.1, Chromium, the local app on port 7411, at the last code commit `2f0312d`):
   SRER, STER and the sparse BARR, ten tabs each at 1440 and 375 px, 60 tab visits. No console error, no failed
   request except 8 aborted tile loads at 375 px, no element wider than the viewport, no 0-width widget.
