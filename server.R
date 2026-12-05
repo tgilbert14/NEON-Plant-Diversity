@@ -760,7 +760,9 @@ server <- function(input, output, session) {
       hovertemplate = "%{x}<br>%{y:.1f} effective species<br><i>click to see the species behind this</i><extra></extra>") %>%
       plotly::event_register("plotly_click") %>%
       plotly_theme(legend = FALSE) %>%
-      plotly::layout(showlegend = FALSE, xaxis = list(title = ""), yaxis = list(title = "Effective # of species"))
+      # headroom so the tallest bar's label ("157") is not clipped at the top
+      plotly::layout(showlegend = FALSE, xaxis = list(title = ""),
+                     yaxis = list(title = "Effective # of species", range = c(0, max(df$v, na.rm = TRUE) * 1.15)))
   })
   output$hillInsight <- renderUI({
     occ <- rv$cover; req(has_rows(occ)); h <- hill_site(occ); req(!is.null(h))
@@ -910,6 +912,7 @@ server <- function(input, output, session) {
     df <- data.frame(Species = wl$scientificName, Family = wl$family,
                      `Mean cover %` = watchlist_cover_label(wl$mean_cover),
                      `# plots (1 m²)` = wl$n_plots, `_cov_sort` = wl$mean_cover, check.names = FALSE)
+    names(df)[4] <- "# plots (1 m²)"  # the header wrapped as "(1" / "m²)"; a no-break space keeps the unit whole
     DT::datatable(df, rownames = FALSE, extensions = "Responsive",
       options = list(pageLength = 8, dom = "tp", order = list(list(4, "desc")), responsive = TRUE,
         columnDefs = list(
