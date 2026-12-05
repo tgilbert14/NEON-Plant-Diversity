@@ -2155,8 +2155,14 @@ server <- function(input, output, session) {
     contentType = "text/csv")
 
   # ---- scope chips: the loaded site in each site tab head (PD-53) ----------
+  # A chip is an empty inline span until it renders, and Shiny 1.14 re-checks
+  # such a span only when its row scrolls into view, so a tab opened with its
+  # head below the fold kept the chip blank and "recalculating". The chips are
+  # a few tags of plain HTML, so they render while hidden and are ready when
+  # their tab opens.
   for (.sid in c("scopeOverview", "scopeDiversity", "scopeInvasive", "scopeExpected",
                  "scopeEnvironment", "scopeLab", "scopePlot", "scopeMap")) local({
     output[[.sid]] <- renderUI(scope_chip(rv$site))
+    outputOptions(output, .sid, suspendWhenHidden = FALSE)
   })
 }
