@@ -1039,6 +1039,37 @@ server <- function(input, output, session) {
   })
   env_metric_lab <- reactive(PLANT_METRICS[[input$envMetric %||% "pct_introduced"]]$label)
   env_metric_dig <- reactive(PLANT_METRICS[[input$envMetric %||% "pct_introduced"]]$dig %||% 1)
+  # Why the scan is empty when the site has both a plant series and context data:
+  # too few survey years, a plant signal that never changes (0% introduced cover
+  # in every year at BARR), no context series with enough matching years, or
+  # enough matching years with no variation in them (% introduced at OSBS).
+  env_no_scan_reason <- reactive({
+    ms <- env_series(); lay <- input$envLayer %||% "best"
+    if (is.null(ms) || nrow(ms) < MIN_ENV_YEARS)
+      return(list(long = NULL, short = "Too few survey years to compare"))
+    v <- ms$value[is.finite(ms$value)]
+    if (length(v) && length(unique(v)) == 1L) {
+      val <- formatC(v[1], format = "f", digits = env_metric_dig())
+      if (identical(PLANT_METRICS[[input$envMetric %||% "pct_introduced"]]$unit, "%")) val <- paste0(val, "%")
+      return(list(
+        long = sprintf("The plant signal (%s) is %s in every registered survey year here, so there is no year-to-year variation to set against a context series. Try another plant signal.",
+                       tolower(env_metric_lab()), val),
+        short = "This plant signal does not vary between years here"))
+    }
+    # the most survey years a context series in scope lines up with, counted as plant_env_scan() does
+    e <- cur_env(); lays <- if (identical(lay, "best")) names(ENV_LAYERS) else intersect(lay, names(ENV_LAYERS))
+    nmatch <- max(0L, unlist(lapply(lays, function(k) {
+      ea <- env_annual(e, k)
+      if (is.null(ea)) 0L else vapply(ENV_LAYERS[[k]]$lags %||% ENV_LAGS, function(L) sum(ms$year %in% (ea$year + L)), integer(1))
+    })))
+    if (nmatch >= MIN_ENV_YEARS)
+      return(list(long = "The plant signal or the context series stays flat across the survey years that line up here, so no association is scanned.",
+                  short = "No variation in the years that line up"))
+    list(long = sprintf("%s %d complete years that line up with the plant survey years here, so no association is scanned.",
+                        if (identical(lay, "best")) "No context series has" else "The selected context series does not have",
+                        MIN_ENV_YEARS),
+         short = "No context series lines up with enough survey years")
+  })
 
   # ---- Short-record context exports (matched annual series + scan) ----------
   output$envSeriesCsv <- downloadHandler(
@@ -1116,7 +1147,10 @@ server <- function(input, output, session) {
       return(div(class = "chart-insight ci-muted", bs_icon("hourglass-split"),
         div(class = "ci-text", HTML(sprintf("Only <b>%d</b> registered survey year%s here, too few even for the screened association view (need %d+). The raw series remain context only.",
           if (is.null(ms)) 0L else nrow(ms), if (!is.null(ms) && nrow(ms) == 1) "" else "s", MIN_ENV_YEARS)))))
-    pm <- env_perm(); if (is.null(pm)) return(NULL); pk <- pm$top
+    pm <- env_perm()
+    if (is.null(pm)) return(div(class = "chart-insight ci-muted", bs_icon("hourglass-split"),
+      div(class = "ci-text", env_no_scan_reason()$long)))
+    pk <- pm$top
     v <- env_verdict(pk$r, pm$p, pk$n); pos <- pk$r >= 0
     rail <- switch(v$tone, strong = "rail-strong", mod = "rail-mod", "rail-weak")
     lagtxt <- if (pk$lag == 0) "same-year signal" else if (pk$lag == 1) "1-yr lead" else sprintf("%d-yr lead", pk$lag)
@@ -1164,7 +1198,7 @@ server <- function(input, output, session) {
   output$envScatter <- renderPlotly({
     e <- cur_env(); ms <- env_series(); pm <- env_perm()
     if (is.null(e) || is.null(ms)) return(note_plot("No environmental data for this site", "\U0001F326"))
-    if (is.null(pm)) return(note_plot("Too few survey years to compare", "\U0001F326"))
+    if (is.null(pm)) return(note_plot(env_no_scan_reason()$short, "\U0001F326"))
     pk <- pm$top; meta <- ENV_LAYERS[[pk$layer]]
     pts <- plant_env_points(ms, e, pk$layer, pk$lag)
     if (is.null(pts) || nrow(pts) < 3) return(note_plot("Not enough year-matched data for this context series", "\U0001F326"))
@@ -1183,7 +1217,9 @@ server <- function(input, output, session) {
   })
 
   output$envDriverRank <- renderPlotly({
-    r <- env_rank(); if (is.null(r) || !nrow(r)) return(note_plot("Too few registered years to scan context associations", "\U0001F326"))
+    r <- env_rank()
+    if (is.null(r) || !nrow(r)) return(note_plot(
+      if (is.null(cur_env())) "No environmental data for this site" else env_no_scan_reason()$short, "\U0001F326"))
     r <- r[order(abs(r$r)), ]
     r$lab <- ifelse(r$lag == 0, "same yr", sprintf("%d-yr lead", r$lag))
     r$ccol <- mapply(ec_corr_color, r$layer, r$r, MoreArgs = list(dark = is_dark()))
@@ -1213,8 +1249,11 @@ server <- function(input, output, session) {
   output$envTrend <- renderPlotly({
     e <- cur_env(); ms <- env_series(); pm <- env_perm()
     if (is.null(e) || is.null(ms)) return(note_plot("No environmental data for this site", "\U0001F326"))
-    lay <- if (!is.null(pm)) pm$top$layer else { rk <- env_rank(); if (!is.null(rk)) rk$layer[1] else NA }
-    if (is.na(lay) || is.null(ENV_LAYERS[[lay]])) return(note_plot("No driver to overlay", "\U0001F326"))
+    # a series picked in the menu is drawn even when the scan has nothing to report
+    sel <- input$envLayer %||% "best"
+    lay <- if (!identical(sel, "best") && !is.null(ENV_LAYERS[[sel]])) sel
+           else if (!is.null(pm)) pm$top$layer else { rk <- env_rank(); if (!is.null(rk)) rk$layer[1] else NA }
+    if (is.na(lay) || is.null(ENV_LAYERS[[lay]])) return(note_plot("Pick a context series above to see its raw history", "\U0001F326"))
     meta <- ENV_LAYERS[[lay]]; ea <- env_annual(e, lay)
     metricLab <- env_metric_lab(); mdig <- env_metric_dig()
     p <- plot_ly()
