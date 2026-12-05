@@ -25,17 +25,19 @@ Last updated 2026-12-04.
   opens and merges the PR; that merge is the deploy. The same workflow opens one
   issue when NEON publishes a release newer than the pin, and warns on NEON
   change-log entries that are not in the committed copy.
-- Post-deploy: `.github/workflows/post-deploy.yml` runs on every push to `master`
-  and weekly. It requires the live runtime and cover receipts to equal the
-  committed ones, the page title and `lang="en"`, and a semantic Shiny readiness
-  pass on SRER.
+- Checks: `.github/workflows/check.yml` (job `check`) is the one check a pull
+  request has to pass; `bash ci/local.sh` runs the same steps (`ci/README.md`).
+- Live: `.github/workflows/live.yml` runs on every push to `master`. It requires
+  the live runtime and cover receipts to equal the committed ones, the page title
+  and `lang="en"`, and a semantic Shiny readiness pass on SRER. The weekly Monday
+  run of the old `post-deploy.yml` is gone; dispatch `live` by hand to recheck.
 
 ## Open items (owner)
 
 - Set the Connect content variable `CARTO_BASEMAP_KEY` and republish, then
   confirm the map loads tiles from `basemaps.cartocdn.com` (DEPLOY.md).
-- Add a ruleset on `master`: pull request required, the `release_contracts`
-  check required, no force-push or deletion (DEPLOY.md).
+- Add a ruleset on `master`: pull request required, the `check` check
+  required, no force-push or deletion (DEPLOY.md).
 - Decide whether PUUM (Pu'u Maka'ala, Hawai'i) joins the bundle (see below).
 - Decide whether the NEON Site Explorer joins the in-app suite registry.
 - Set the repository About box (description, homepage, topics; proposed in the

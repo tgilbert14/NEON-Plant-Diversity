@@ -2,6 +2,20 @@
 
 This is the release boundary for Plant Diversity. A local success, a green deployment log, and a healthy public app are three different receipts; release requires all three.
 
+## 2026-12-05 - [Claude] suite `check` and `live` workflows (branch `ci/check-live`)
+
+- `ci.yml` and `post-deploy.yml` are replaced by the suite's `check.yml` (job `check`) and `live.yml` (job
+  `live`); the app's part is `ci/app.conf`, `ci/packages.txt`, `ci/test.sh` and `ci/live.sh`.
+  `refresh-data.yml` is unchanged. No published file, data file or `manifest.json` changed.
+- The manifest is checked in two parts: file checksums against the files (`node ci/manifest.mjs fix`, no
+  R), and package names, versions and sources against a CI rebuild, ignoring build stamps. The four-file
+  release-byte promotion from a CI artifact is retired.
+- The search index is now compared with a rebuild as an R object, not by bytes. On macOS a rebuild of the
+  committed bundles gives different bytes (`identical` FALSE) but `all.equal` TRUE.
+- Kept in `ci/test.sh`: the refresh-review surface gate (pull requests only), the handler and cover checks,
+  the four contract tests, `write_release_receipts.mjs --check`, `verify_bundle.R` and the offline source
+  with 46 bundles. The weekly Monday production smoke is gone with `post-deploy.yml`.
+
 ## 2026-12-05 01:13 UTC - [Claude] polish pass: tested, fixed, simplified (branch `polish/2026-12-cleanup`)
 
 - Scope: the December polish brief (prove it works, fix what is broken, check the refresh loop, simplify,
