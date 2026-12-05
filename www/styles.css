@@ -88,9 +88,11 @@ body {
 .skip-link {
   position: fixed; left: 14px; top: 10px; z-index: 9999; transform: translateY(-150%);
   background: #fff; color: #173822; border: 2px solid #2f9a4f; border-radius: 9px;
-  padding: 10px 14px; font-weight: 800; box-shadow: 0 8px 24px rgba(0,0,0,.25);
+  padding: 10px 14px; font-weight: 800;
 }
-.skip-link:focus { transform: translateY(0); }
+/* the shadow only with the link in view: parked above the page, its blur
+   showed as a grey smudge in the top-left corner of every screen */
+.skip-link:focus { transform: translateY(0); box-shadow: 0 8px 24px rgba(0,0,0,.25); }
 #main-content:focus { outline: 3px solid #d6a31c; outline-offset: -3px; }
 /* a site load moves focus here too; no frame around the whole explorer then */
 #main-content.smt-revealed:focus { outline: none; }
@@ -640,6 +642,8 @@ table.dataTable td, table.dataTable th { border-color: #eef1ec !important; color
    a min-width under the map wrapper so the picker is never 0-width when closed. */
 .splash { width: 100%; }
 .map-picker-wrap { width: 100%; min-width: 280px; }
+/* on a 320px phone that floor was wider than the splash and widened the page */
+@media (max-width: 340px) { .map-picker-wrap { min-width: 0; } }
 
 /* "change site" link in the hero band */
 .hero-change { font-size: 12.5px; font-weight: 700; color: var(--pine2); text-decoration: none;
@@ -780,7 +784,7 @@ table.dataTable td, table.dataTable th { border-color: #eef1ec !important; color
   border-radius: 999px; background: var(--bg); color: var(--muted); border: 1px solid var(--line);
   font-size: 11px; font-weight: 750; white-space: nowrap; }
 .app-status[data-app-ready="true"] { color: var(--pine2); }
-.app-status[data-app-ready="true"]::before { content: ""; width: 7px; height: 7px; margin-right: 6px;
+.app-status[data-app-ready="true"]::before { content: ""; flex: none; width: 7px; height: 7px; margin-right: 6px;
   border-radius: 50%; background: var(--pine); box-shadow: 0 0 0 3px rgba(47,154,79,.13); }
 .suite-link { display: inline-flex; align-items: center; min-height: 44px; color: var(--pine2);
   font-size: 12px; font-weight: 800; text-decoration: none; }
@@ -801,7 +805,9 @@ table.dataTable td, table.dataTable th { border-color: #eef1ec !important; color
   .top-bar-actions .tb-help .bi { font-size: 16px; }
   .tb-role, .suite-link { display: none; }
   .top-bar-actions { gap: 7px; }
-  .app-status { max-width: 104px; overflow: hidden; text-overflow: ellipsis; }
+  /* 120px holds the longest status with its dot ("App connected"); at 104px
+     the dot shrank to a pale bar */
+  .app-status { max-width: 120px; overflow: hidden; text-overflow: ellipsis; }
 }
 @media (max-width: 360px) {
   .top-bar-actions { width: 100%; display: grid;
