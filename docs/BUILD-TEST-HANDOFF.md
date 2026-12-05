@@ -56,6 +56,10 @@ This is the release boundary for Plant Diversity. A local success, a green deplo
     fetch lane keeps the live entry for now: the 2024-12-31 snapshot alone gives neonUtilities 2.4.3, below
     the 4.0.1 auth floor, and the 2026-07-15 snapshot alone needs R 4.2 or later for duckdb and duckdbfs.
     Making that lane dated needs a full refresh run to prove it, which is the lead's call.
+  - Fetch lane, 2026-12-05: the scheduled refresh failed at the token floor. The R 4.1.1 package cache had
+    expired and a fresh resolve gave neonUtilities 2.4.3, since 4.x cannot install on R 4.1.1. The fetch
+    job now runs on R 4.5.2 with the 2026-07-15 snapshot, the same lane the other suite apps fetch on. The
+    first dispatched run after this change is the proof run for the Arrow-to-base raw boundary.
 - Removed, each with zero references by grep and a clean gate run and walk afterwards: `tier_badge()`
   (`6a18951`), the one-time `scripts/fix_bundles_altrep.R` (`9011a78`), the finished June
   `docs/_parity_plan.md`, which also held a local path (`3c9fee0`), and `data-sample/env_demo.csv`, a synthetic
