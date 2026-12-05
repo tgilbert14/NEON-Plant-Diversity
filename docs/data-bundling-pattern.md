@@ -69,7 +69,7 @@ Do not infer deployment from a Git push. Record the Connect revision/deployment 
 
 ## Refresh publication
 
-Scheduled refreshes open or update a review PR. Review inventory, schema, row-count, vintage, deletion, metric, and bundle-size changes before promotion. A refresh never pushes directly to `master` and never overwrites the last known-good bundle set without a rollback path. A skip-download run revalidates the existing bytes and receipt without stamping new source metadata.
+Scheduled refreshes push a review branch and open or update one tracking issue; a person opens the review PR. Review inventory, schema, row-count, vintage, deletion, metric, and bundle-size changes before promotion. A refresh never pushes directly to `master` and never overwrites the last known-good bundle set without a rollback path. A skip-download run revalidates the existing bytes and receipt without stamping new source metadata.
 
 ## Minimum bundle receipt
 

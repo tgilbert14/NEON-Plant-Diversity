@@ -1,12 +1,13 @@
-/* =========================================================================
-   app.js — count-up stat counters + loading overlay + Shiny message wiring
+/* Shared suite chrome: adapted from tgilbert14/NEON-Small-Mammal-Tracker-App@78aed45 (2026-06-18); the copies have diverged since.
+   =========================================================================
+   app.js: count-up stat counters, loading overlay, Shiny message wiring
    ========================================================================= */
 
 // ---- animated count-up for the hero stat band ----------------------------
 function animateCount(el) {
   if (el.dataset.animated === "1") return;
   el.dataset.animated = "1";
-  // A freshly-rendered hero counter means a site just finished loading — the
+  // A freshly-rendered hero counter means a site just finished loading, the
   // most reliable signal to dismiss the loading overlay (no reliance on a
   // custom Shiny message, which doesn't always register in time).
   if (typeof smtLoadDone === "function") smtLoadDone({ site: window.__plantSite || "" });
@@ -34,8 +35,9 @@ function runCounters() {
   document.querySelectorAll(".count-up").forEach(animateCount);
 }
 
-// Re-run whenever Shiny injects fresh stat cards.
-const heroObserver = new MutationObserver(() => runCounters());
+// Re-run whenever Shiny injects fresh stat cards, and finish a pending reveal
+// once the loaded site's hero exists (PD-21).
+const heroObserver = new MutationObserver(() => { runCounters(); smtTryReveal(); });
 document.addEventListener("DOMContentLoaded", function () {
   const host = document.body;
   heroObserver.observe(host, { childList: true, subtree: true });
@@ -44,7 +46,7 @@ document.addEventListener("DOMContentLoaded", function () {
 
 // ---- loading overlay (opaque, indeterminate) -----------------------------
 // A site load is one synchronous blocking call whose duration we can't know,
-// so we show an INDETERMINATE animated bar (no fake %) on an OPAQUE backdrop —
+// so we show an INDETERMINATE animated bar (no fake %) on an OPAQUE backdrop -
 // it just spins until the server signals it's done. No number to "stall" at,
 // and you don't see half-rendered data through it.
 var smtSafetyTimer = null;
@@ -54,7 +56,7 @@ function smtLoadStart(label) {
   // Raise the overlay IMMEDIATELY, synchronously, on the click. A site load is
   // 1–3s of BLOCKING work on the worker (decompress + clean + leaderboard + the
   // Overview tab's plotly renders). A server-sent "show" message can't paint
-  // until that block ends — by then it's too late — so the only honest feedback
+  // until that block ends, by then it's too late, so the only honest feedback
   // is to show it client-side right now. (Loads are never truly instant, so the
   // old 250ms defer just hid the feedback during exactly the freeze it's for.)
   var siteText = label || "";
@@ -70,9 +72,17 @@ function smtLoadStart(label) {
   if (recovery) recovery.style.display = "none";
   ov.style.display = "flex";
   ov.setAttribute("aria-busy", "true");
+  // Bring the hero into view once, when this load finishes (PD-21).
+  window.__smtPendingReveal = true;
+  window.__smtRevealSite = "";
   var status = document.getElementById("appStatus");
   if (status) status.textContent = "Loading site…";
-  if (navigator.vibrate) { try { navigator.vibrate(12); } catch (e) {} }  // tactile "got it"
+  // tactile "got it"; Chrome blocks (and logs) vibrate before the first tap,
+  // which is the ?site= deep-link path
+  var activation = navigator.userActivation;
+  if (navigator.vibrate && (!activation || activation.hasBeenActive)) {
+    try { navigator.vibrate(12); } catch (e) {}
+  }
   clearTimeout(smtSafetyTimer);
   smtSafetyTimer = setTimeout(function () {
     var lateNote = document.querySelector(".load-note");
@@ -85,14 +95,66 @@ function smtLoadDone(message) {
   clearTimeout(smtSafetyTimer);
   var ov = document.getElementById("loadOverlay");
   if (ov) { ov.style.display = "none"; ov.setAttribute("aria-busy", "false"); }
+  var site = message && message.site ? String(message.site) : "";
   var status = document.getElementById("appStatus");
   if (status) {
-    var site = message && message.site ? String(message.site) : "";
     status.textContent = site ? site + " ready" : "App connected";
     status.dataset.appReady = "true";
     status.dataset.siteReady = site ? "true" : "false";
   }
+  if (!site) { window.__smtPendingReveal = false; return; }
+  // Keep the address on the loaded site so a refresh or a shared link reopens
+  // it (PD-32). replaceState only: Back keeps its ordinary meaning.
+  smtSetSiteParam(site);
+  if (window.__smtPendingReveal) {
+    window.__smtRevealSite = site;
+    smtTryReveal();
+  }
 }
+
+// The loadDone message reaches the browser before the hero output does. A
+// scroll made then lands on the tab strip, and the hero renders above the fold
+// (scroll anchoring keeps the tabs in place). So the scroll and focus wait for
+// the hero band of the site that loaded, whichever path sees it first:
+// loadDone, the hero's count-up, or the DOM observer; they run once per load,
+// gated by the flag smtLoadStart raised (PD-21). behavior 'auto' because smooth
+// scrollIntoView no-ops inside bslib fill containers.
+function smtTryReveal() {
+  var site = window.__smtRevealSite;
+  if (!window.__smtPendingReveal || !site || !/^[A-Za-z0-9]{4}$/.test(site)) return;
+  var hero = document.querySelector('#main-content .hero-band[data-site="' + site + '"]');
+  if (!hero) return;
+  window.__smtPendingReveal = false;
+  var target = document.getElementById("main-content") || hero;
+  // A hero that fits the first screen from the very top keeps the top bar in
+  // view (scroll to 0); a hero further down (a long scroll in the splash) is
+  // scrolled to.
+  var heroTop = hero.getBoundingClientRect().top + (window.pageYOffset || 0);
+  if (heroTop < window.innerHeight * 0.4) {
+    try { window.scrollTo(0, 0); } catch (e) {}
+  } else {
+    try { target.scrollIntoView({ behavior: "auto", block: "start" }); } catch (e) { target.scrollIntoView(); }
+  }
+  // Focus moves for keyboard and screen-reader users; the outline that marks a
+  // skip-link landing stays off for this automatic move (styles.css).
+  target.classList.add("smt-revealed");
+  target.addEventListener("blur", function () { target.classList.remove("smt-revealed"); }, { once: true });
+  try { target.focus({ preventScroll: true }); } catch (e) {}
+}
+
+// ?site=<code> mirrors the loaded site; null removes it (change site).
+function smtSetSiteParam(site) {
+  try {
+    if (!window.history || typeof history.replaceState !== "function") return;
+    var u = new URL(window.location.href);
+    if (site && /^[A-Za-z0-9]{4}$/.test(site)) u.searchParams.set("site", site.toUpperCase());
+    else u.searchParams.delete("site");
+    if (u.href !== window.location.href) history.replaceState(history.state, "", u.href);
+  } catch (e) {}
+}
+document.addEventListener("click", function (event) {
+  if (event.target.closest && event.target.closest("#changeSite")) smtSetSiteParam(null);
+});
 
 function smtMarkConnected() {
   var status = document.getElementById("appStatus");
@@ -108,7 +170,7 @@ function smtHandleShinyConnected() {
   requested = requested ? requested.trim().toUpperCase() : "";
   if (!/^[A-Z0-9]{4}$/.test(requested)) return;
   smtDeepLinkSent = true;
-  smtLoadStart(requested + " · loading…");
+  smtLoadStart(requested + " · loading");
   Shiny.setInputValue("pickSite", requested, { priority: "event" });
 }
 
@@ -135,7 +197,7 @@ if (window.jQuery) {
 }
 
 // (The site report card is now a server-side PDF streamed by a Shiny
-//  downloadHandler — output$reportPdf, via the hero downloadLink — so the old
+//  downloadHandler, output$reportPdf, via the hero downloadLink, so the old
 //  browser-print path (smtPrintReport) has been removed.)
 
 // ---- dismiss any open info popover (click-outside + Esc) -----------------
@@ -160,6 +222,23 @@ document.addEventListener("keydown", function (e) {
   if (e.key === "Escape") smtClosePopovers();
 });
 
+// Re-fit one Leaflet widget. A render that arrived while the container was
+// 0 px wide (a ?site= deep link hides the picker before it draws) is parked in
+// leaflet's pendingRenderData, and only the widget's own resize() replays it;
+// invalidateSize alone leaves the map blank (PD-19). invalidateSize on a hidden
+// map is skipped: with an open popup it recurses (PD-20).
+function smtRefitLeaflet(el) {
+  try {
+    if (!el || !el.id || !window.HTMLWidgets) return;
+    var widget = HTMLWidgets.find("#" + el.id);
+    if (!widget) return;
+    var w = el.offsetWidth, h = el.offsetHeight;
+    if (typeof widget.resize === "function" && w > 0 && h > 0) widget.resize(w, h);
+    var map = typeof widget.getMap === "function" ? widget.getMap() : null;
+    if (map && typeof map.invalidateSize === "function" && w > 0) map.invalidateSize({ pan: false });
+  } catch (e) {}
+}
+
 // ---- Shiny custom message handlers ---------------------------------------
 document.addEventListener("DOMContentLoaded", function () {
   if (window.Shiny) {
@@ -180,11 +259,7 @@ document.addEventListener("DOMContentLoaded", function () {
     Shiny.addCustomMessageHandler("kickMaps", function (_message) {
       var kick = function () {
         document.querySelectorAll(".leaflet.html-widget, .leaflet").forEach(function (el) {
-          try {
-            var widget = window.HTMLWidgets && el.id ? HTMLWidgets.find("#" + el.id) : null;
-            var map = widget && typeof widget.getMap === "function" ? widget.getMap() : null;
-            if (map && typeof map.invalidateSize === "function") map.invalidateSize({ pan: false });
-          } catch (e) {}
+          smtRefitLeaflet(el);
         });
         try { window.dispatchEvent(new Event("resize")); } catch (e) {}
       };
@@ -194,15 +269,52 @@ document.addEventListener("DOMContentLoaded", function () {
   }
 });
 
+// Bootstrap 5.3 opens a tab's parent dropdown whenever that tab is shown, also
+// from code (a hero tile, a plot pick, a map dot), and the open menu then sits
+// over the content it switched to. Close it; keyboard focus inside the menu
+// returns to its toggle.
+document.addEventListener("shown.bs.tab", function (event) {
+  var nav = event.target && event.target.closest ? event.target.closest(".nav") : null;
+  if (!nav) return;
+  nav.querySelectorAll(".dropdown-menu.show").forEach(function (menu) {
+    var holder = menu.closest(".dropdown");
+    var toggle = holder ? holder.querySelector(".dropdown-toggle") : null;
+    var hadFocus = menu.contains(document.activeElement);
+    try {
+      if (toggle && window.bootstrap && bootstrap.Dropdown) bootstrap.Dropdown.getOrCreateInstance(toggle).hide();
+    } catch (e) {}
+    menu.classList.remove("show");
+    if (toggle) {
+      toggle.classList.remove("show");
+      toggle.setAttribute("aria-expanded", "false");
+      if (hadFocus) { try { toggle.focus({ preventScroll: true }); } catch (e) {} }
+    }
+  });
+});
+
+// A hero tile switches the tab below it. On a phone that tab is a screen or
+// more down, so the tab strip comes into view with the switch.
+function smtShowTabs() {
+  var wrap = document.getElementById("mainTabsWrap");
+  if (!wrap) return;
+  var top = wrap.getBoundingClientRect().top;
+  if (top < 0 || top > window.innerHeight * 0.5) {
+    try { wrap.scrollIntoView({ behavior: "auto", block: "start" }); } catch (e) {}
+  }
+}
+document.addEventListener("click", function (event) {
+  if (event.target.closest && event.target.closest(".hero-stat.hero-clickable")) smtShowTabs();
+});
+document.addEventListener("keydown", function (event) {
+  if (event.key !== "Enter" && event.key !== " ") return;
+  if (event.target.closest && event.target.closest(".hero-stat.hero-clickable")) smtShowTabs();
+});
+
 // Re-fit any Leaflet map the moment its tab becomes visible (hidden-init blank fix).
 document.addEventListener("shown.bs.tab", function () {
   setTimeout(function () {
     document.querySelectorAll(".leaflet.html-widget, .leaflet").forEach(function (el) {
-      try {
-        var widget = window.HTMLWidgets && el.id ? HTMLWidgets.find("#" + el.id) : null;
-        var map = widget && typeof widget.getMap === "function" ? widget.getMap() : null;
-        if (map && typeof map.invalidateSize === "function") map.invalidateSize({ pan: false });
-      } catch (e) {}
+      smtRefitLeaflet(el);
     });
     try { window.dispatchEvent(new Event("resize")); } catch (e) {}
   }, 60);
@@ -215,6 +327,25 @@ document.addEventListener("click", function (event) {
   var button = event.target.closest(".plot-table-open[data-plot-id]");
   if (!button || !window.Shiny) return;
   Shiny.setInputValue("qcCardRequest", button.dataset.plotId, { priority: "event" });
+});
+
+// QC flags: one delegated handler for every [data-qc-flag] header. A native
+// <button> fires click on Enter and Space by itself; any other element that
+// carries the attribute gets the same keys here.
+function smtOpenQcFlag(el) {
+  if (!el || !window.Shiny || !el.dataset || !el.dataset.qcFlag) return;
+  Shiny.setInputValue("qcFlagOpen", el.dataset.qcFlag, { priority: "event" });
+}
+document.addEventListener("click", function (event) {
+  var el = event.target.closest && event.target.closest("[data-qc-flag]");
+  if (el) smtOpenQcFlag(el);
+});
+document.addEventListener("keydown", function (event) {
+  if (event.key !== "Enter" && event.key !== " " && event.key !== "Spacebar") return;
+  var el = event.target.closest && event.target.closest("[data-qc-flag]");
+  if (!el || el.tagName === "BUTTON") return;
+  event.preventDefault();
+  smtOpenQcFlag(el);
 });
 
 // DataTables can measure a zero-width container when rendered inside a closed

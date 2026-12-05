@@ -2,6 +2,153 @@
 
 This is the release boundary for Plant Diversity. A local success, a green deployment log, and a healthy public app are three different receipts; release requires all three.
 
+## 2026-12-05 01:13 UTC - [Claude] polish pass: tested, fixed, simplified (branch `polish/2026-12-cleanup`)
+
+- Scope: the December polish brief (prove it works, fix what is broken, check the refresh loop, simplify,
+  polish) plus a README walkthrough and repo hygiene. The branch starts at PR #26's head `bd2a391` and merges
+  after it.
+- Known faults on master `d2b9f56`: no page `<title>` or `lang` (the browser tab showed the Connect UUID),
+  `keepInView = TRUE` on the picker popup, and em dashes in the cover `<title>` and in UI strings. PR #26 fixes
+  all three. On this branch the UI contract test checks the served `<title>` and `lang`, and no em dash is left
+  in a shipped string.
+- Fixes on this branch:
+  - Loading and navigation: the loaded site opens on its hero and first chart (`3e506bc`, `6a115c4`); the tab
+    menu closes after a switch made from code, and a hero tile tap shows its tab (`f97988f`); the scope chips
+    render while their tab is hidden, because Shiny 1.14 left an empty inline output unrendered until it
+    scrolled into view (`0e6888c`).
+  - Copy and labels: the search prompt, the NEON notice colon, sentence case and m² units (`3975555`);
+    sentences with mixed markup stay in one flex item (`331e4b6`); units stay lower case in upper-cased tile
+    labels and habitat classes read as words (`5207701`); the hero shows "9.6%" (`e6ac688`); "4 context
+    series", not "seriess" (`5cdcfcf`).
+  - Charts and map: design-break and association labels no longer overlap (`f117421`, `4cc29be`); species and
+    ground-cover labels fit a phone (`b5b8ae7`); one legend swatch when every plot shares a value (`6e914b5`);
+    the Esri basemap credits use a middot instead of an em dash, and R expands the leaflet-providers
+    `{attribution.X}` placeholders (`5b890d3`).
+  - Console: the SweetAlert2 toast option it rejected is gone (`310ca68`).
+  - Shared chrome, edited in place: three small faults in `www/styles.css` (`b9237b7`).
+  - Environment tab: an empty context scan now says why. The plant signal is the same every year (0%
+    introduced cover at BARR, BONA, DEJU, GRSM, HEAL, NIWO and TEAK), no context series has six complete
+    matching years (8 to 12 sites per plant signal), or the matched years do not vary (% introduced at OSBS).
+    A series picked in the menu draws its raw history even then (`c552eae`), and the two empty context CSVs
+    carry the same reason in their `note` column (`2f0312d`). The scan, its six-year floor and the
+    permutation null are unchanged.
+  - Refresh: the publisher writes a `::warning::` and a step-summary line when it replaces a waiting
+    candidate on `automation/plant-diversity-data-refresh` (`00281ef`).
+  - CI repositories, per the suite ruling of 2026-12-04 (`2f0dba0`): `setup-r` listed the live CRAN mirror
+    beside the dated Posit snapshot, so pak took the newest version of any unpinned package (shiny 1.15.0
+    since 2026-11-20). The CI and refresh-build lanes now set `cran:` to the same 2026-07-15 snapshot as
+    RSPM, and their cache keys roll to v4. 89 of the manifest's 91 package versions equal that snapshot's;
+    the other two are lattice, which ships with R, and terra 1.8-50 from its pinned archive URL. The R 4.1.1
+    fetch lane keeps the live entry for now: the 2024-12-31 snapshot alone gives neonUtilities 2.4.3, below
+    the 4.0.1 auth floor, and the 2026-07-15 snapshot alone needs R 4.2 or later for duckdb and duckdbfs.
+    Making that lane dated needs a full refresh run to prove it, which is the lead's call.
+- Removed, each with zero references by grep and a clean gate run and walk afterwards: `tier_badge()`
+  (`6a18951`), the one-time `scripts/fix_bundles_altrep.R` (`9011a78`), the finished June
+  `docs/_parity_plan.md`, which also held a local path (`3c9fee0`), and `data-sample/env_demo.csv`, a synthetic
+  JORN demo outside the manifest (`21d55c4`).
+- Docs: the README follows the Small Mammal model, with a seven-step walkthrough and twelve screenshots in
+  `assets/`, each under 400 KB (`da8a30e`, `56504c1`); em dashes and a local path are gone from the docs
+  touched (`3c9fee0`).
+- Local PASS (R 4.5.2, macOS arm64; shiny 1.14.0, bslib 0.12.0, plotly 4.12.1, where the manifest pins bslib
+  0.11.0 and plotly 4.12.0): parse, `test_science_contracts.R`, `test_ui_contracts.R` (fixtures added for the
+  new helpers), `test_build_script_portability.R`, `test_raw_portability.R`, the handler check,
+  `check_cover.mjs`, `node --check` on both scripts, the offline app source and `git diff --check`.
+  `verify_bundle.R` failed only on the manifest checksums of the edited files until the release bytes were
+  promoted from CI; on the promoted bytes it passes, and so does `write_release_receipts.mjs --check`.
+- Release bytes (`ec0d97d`): CI run `47462698025` at `e2a0c05` passed every gate and failed only at "Require
+  committed release bytes". Its artifact `plant-diversity-release-candidate-e2a0c058d97b3ad6bd68b05be8495a7396bfd975`
+  was promoted byte for byte. `manifest.json` changes only in the checksums of the nine edited runtime files
+  and the runtime receipt, in glue's `Built` stamp (Posit rebuilt that binary in the snapshot on 2026-12-01)
+  and in pak install metadata for plotly at the same 4.12.0. No package version changed: R 4.5.2, 91
+  packages, shiny 1.14.0, bslib 0.11.0, plotly 4.12.0, terra 1.8-50, no neonUtilities.
+  `data/search_index.rds` and `docs/cover-receipt.txt` are unchanged. Runtime receipt
+  `sha256:33f9e0e08be37fd023c7a633422984608aa0e88afc37ca86c016420126ad4ea7`; cover receipt
+  `sha256:83cb694f36278736d9200a2fdfaf4e8043b7f7ea5ef476582ac910895dcdfb40`.
+- Browser walk (Playwright 1.62.1, Chromium, the local app on port 7411, at the last code commit `2f0312d`):
+  SRER, STER and the sparse BARR, ten tabs each at 1440 and 375 px, 60 tab visits. No console error, no failed
+  request except 8 aborted tile loads at 375 px, no element wider than the viewport, no 0-width widget.
+  Picker contract B passed (HARV picked on the map: state MA, site HARV, `?site=HARV`). Eleven downloads per
+  width are non-empty: the all-data ZIP (625,637 bytes, 13 entries), the PDF report (51,963 bytes), eight CSV
+  exports and the species-area PNG, which decodes. Slowest tab: Native vs invasive at SRER, 2.0 to 2.6 s over
+  three timed loads. The environment empty states and both context CSVs were read at BARR, BART, OSBS and
+  SRER.
+- Refresh loop: the scheduled runs on 2026-10-31 and 2026-11-07, 14, 21 and 28 all succeeded. Only 11-07 fell
+  in the first week; it pushed candidate `33ece13` (52 files, provenance only, no row or metric change, built
+  before the release pin). Master's workflow has no tracking-issue job, so nothing announced it; PR #26 adds
+  the issue, the release watch and a no-op on unchanged content. Verdict: do not merge `33ece13`; PR #26's
+  RELEASE-2026 candidate supersedes it.
+- Not verified: WebKit; the live app after merge (Connect still serves master `d2b9f56`); the pinned bslib
+  and plotly versions; a screen reader.
+- Next: merge PR #26 with a merge commit, then this branch; Connect republishes; post-deploy smoke; record the
+  deployed SHA here.
+
+## 2026-10-26 17:47 UTC - [Claude Opus 5.5] finish pass: audit closeout and RELEASE-2026 candidate (PR #26)
+
+- Scope: every 2026-10-18 audit finding located in this repo (finish ledger key `plant-diversity`), the
+  cross-cutting list and the suite rows that name it. Commits: `75049c4` (code, gates, workflows, copy, cover),
+  `8e06ab7` (de-duplicate on the retained columns), `587378f` and `486304d` (three first-run pipeline fixes), `c5ec0becef5e64f73cdb893b15ec5e1c7ee41d62`
+  (validated data), and these review surfaces. Planned and reviewed on Opus 5.5 at max because Fable was capped;
+  workers on Opus 5.5 at medium.
+- Data: refresh run `40364543238` (`workflow_dispatch` from `fix/finish-audit-2026-10`, `skip_download=false`,
+  builder `486304df47c87068386d306b597a0655351b19fc`) fetched NEON RELEASE-2026 and built twice with identical
+  bytes. It passed the validator (independent oracle, release pin, change log, zero exact duplicates, runtime
+  receipt, manifest, offline source) and uploaded `plant-diversity-refresh-486304d...`. Its publisher stopped
+  at "Only master publishes", by design. The artifact's `data/`, `data-sample/demo.rds`, `www/runtime-receipt.txt`
+  and `manifest.json` were promoted byte for byte. Receipt: built `2026-10-26`, query `2013-01` through
+  `2026-09-30`, release `RELEASE-2026`, receipt ID `PDE-DP1.10058.001-query-through-2026-09-30-sha256-3e484580d6c3198cb9eff6c1e300a9da31fa18d82c91b31daae450408f19e6bc`, digest `3e484580d6c3198cb9eff6c1e300a9da31fa18d82c91b31daae450408f19e6bc` (equal to the inventory file
+  SHA-256), neonUtilities `4.0.2`, change log with 19 entries.
+- Failed attempts and cleanup: run `40348600215` at `8e06ab7` fetched cleanly. Its runners hung twice in
+  `setup-r` (fetch on attempt 1, build on attempt 2; a plain cancel did not take, force-cancel did), and its third attempt stopped at the content-key
+  guard, which rejected the colon in `occ:<SITE>`. A local replay of the remaining validator steps on that
+  run's raw artifact (`gh run download`, local bundle, `verify_bundle.R`) showed that the inventory check would
+  refuse `data/source` once the change log sat there. Both are fixed in `587378f` with a regression test. Run
+  `40359047336` at `587378f` then rejected ABBY and BARR: the citation check looked for the lower-case DOI
+  suffix, which NEON's BibTeX carries only in the entry key (the doi field reads `10.48443/9G4S-HQ52`). DOI
+  names are case-insensitive; `486304d` compares without case and adds a test. Run `40364543238` itself
+  hung in `setup-r` twice more (fetch on attempt 1, build on attempt 2); each was force-cancelled and only
+  the unfinished jobs rerun, and attempt 3 built the candidate from attempt 2's raw artifact.
+  The scratch worktree was removed.
+- Review: `scripts/review_refresh_rows.R` (`PDE_EXPECTED_CHANGED_SITES` empty) PASSED. There is no new or changed
+  observation: 44 occurrence and 35 ground families changed only by exact-duplicate removal (5,678 and 921
+  rows), under one schema. `scripts/review_refresh_candidate.R` PASSED: rebuilt under one rule, no headline
+  moves at any site. Six index introduced-cover values move 0.1 to 0.5 points (GUAN, LAJA, MOAB, SOAP, WOOD,
+  YELL) because of the sampled-quadrat denominator. SRER is unchanged at 203 / 33 / 9.6% (Chao2 191.9 from
+  157); JORN summed species mean cover goes from 5.68 to 4.15.
+- Local PASS (R 4.5.2, macOS): parse, `test_science_contracts.R`, `test_build_script_portability.R`,
+  `test_raw_portability.R`, `test_ui_contracts.R`, handler check (6 handlers), `check_cover.mjs`, receipts
+  `--check`, offline app source, and `verify_bundle.R` on the promoted bytes. Suite lint is GREEN (0 red,
+  0 yellow).
+- Browser check, local app on the earlier bundles:
+  - title and `lang`;
+  - hero aria labels;
+  - `?site=` kept and cleared;
+  - after a deep link, change site shows 46 markers;
+  - popup Explore with no RangeError;
+  - QC flag modal and CSV;
+  - phone fold at 375x812 and 320;
+  - 44 px radios.
+
+  In the pane, the Expected tab stayed "recalculating" until a resize nudge. Live master does the same, so it
+  is a harness artifact. The WebKit slab was not re-measured.
+- Cover: the footer and the social card name RELEASE-2026. Cover receipt
+  `sha256:83cb694f36278736d9200a2fdfaf4e8043b7f7ea5ef476582ac910895dcdfb40`; runtime receipt `sha256:f2c9f1c2240d923a4254f6e0ab120db07fa08510b05314638481bd4507d435c9`.
+- Residual risks:
+  - Chao2's sampling-unit count still counts quadrats with a species-level record (18 sites differ from the
+    sampled count; TEAK 86 of 120), so its (m-1)/m factor moves by at most 0.33%, at most 0.16 species of Chao2.
+  - The 60-day schedule rule: the merge re-arms it, and the keepalive job waits for the Ground Beetle trial.
+- Driver disposition unchanged: `CONTEXT / HOLD DRIVER INGESTION / NO DRIVER BYTE CHANGE`. The Atlas reads
+  this repo's bundles at the checked-out commit. Its owner was told the measured effect of a rebuild: no
+  richness or plot change in 439 site-years; Hill q1 and q2 change in 96 (at most about 2 effective species);
+  introduced share changes in 72 (at most 0.86 points).
+- Next:
+  - exact-head CI on the PR head;
+  - Tim merges with a merge commit, not squash;
+  - Connect republishes;
+  - post-deploy smoke, then desktop plus 390/375/361/360/320 public verification;
+  - record the deployed SHA here.
+
+  Owner steps: `CARTO_BASEMAP_KEY`, the master ruleset, auto-delete of head branches.
+
 ## 2026-10-21 - [Claude Fable 5.1] production closeout: plant-snapshot-v2 data refresh deployed
 
 - Deployed application SHA: master merge `d39b8d4adc9107d6f86a1698349815189c4ede2a`
@@ -234,7 +381,8 @@ This is the release boundary for Plant Diversity. A local success, a green deplo
   (content ID `019ee109-30ae-006e-cb3b-143afeac57e3`). Nothing was pushed,
   merged, dispatched, or deployed in this local candidate pass.
 - Pages and the in-app first-run poster no longer overlay the sentence
-  “Editorial illustration—not a field photograph or data record.” The matching
+  `Editorial illustration\u2014not a field photograph or data record.` (the dash
+  written as the escape `scripts/check_cover.mjs` matches). The matching
   caption-only CSS was removed. Descriptive alt text, durable image provenance,
   nested-grain/source scope, `DP1.10058.001`, and the productivity/diversity/
   health limitations are unchanged. `scripts/check_cover.mjs` now fails if
@@ -341,7 +489,7 @@ committed release-byte equality gate before merge.
   `1addb5ae4e5adcc3bce64016ea0a7ecce0b987b184949187742f404cc46a424a`.
 - The measured suite audit ran from the Driver worktree with
   `Rscript --vanilla scripts/audit_suite_compatibility.R
-  /Users/vgs/Documents/Codex/2026-07-22/we-have-been-working-through-updating/work/repos
+  <local workspace>/work/repos
   plant_diversity`. The 46-site current family is visible, but annual eligible
   support and a Driver site-year join remain `UNMEASURED`: the source does not
   preserve an explicit sampled-empty opportunity ledger. The current Driver pin
@@ -567,13 +715,13 @@ register, then continue the independently gated companion-app release queue.
   order (`materialize -> save -> child verify -> rename`) and the restricted
   publisher contract. Local R was 4.5.3 with `arrow`, `neonUtilities`, and
   `tibble` absent. Exact local results:
-  `Rscript --vanilla scripts/test_raw_portability.R` — PASS;
-  `Rscript --vanilla scripts/test_build_script_portability.R` — PASS; parse of
-  all 26 app/R/script files — PASS; read-only materialization of the `occ` and
+  `Rscript --vanilla scripts/test_raw_portability.R`: PASS;
+  `Rscript --vanilla scripts/test_build_script_portability.R`: PASS; parse of
+  all 26 app/R/script files: PASS; read-only materialization of the `occ` and
   `ground` frames in all 46 committed bundles preserved exact values, classes,
-  and attributes — PASS; corrected Ruby safe-load of both changed
-  workflow YAML files — PASS; extraction of the restricted publisher run block
-  with PyYAML followed by `bash -n` — PASS; and `git diff --check` — PASS. The
+  and attributes: PASS; corrected Ruby safe-load of both changed
+  workflow YAML files: PASS; extraction of the restricted publisher run block
+  with PyYAML followed by `bash -n`: PASS; and `git diff --check`: PASS. The
   first Ruby diagnostic used the unavailable `YAML.safe_load_file` method and
   failed before reading either workflow; rerunning with
   `YAML.safe_load(File.read(...))` passed.
@@ -627,7 +775,7 @@ register, then continue the independently gated companion-app release queue.
   gates remain for the pinned validator. No scientific estimator, source family,
   bundle, or Driver byte changed.
 
-## Production release receipt — 2026-07-19
+## Production release receipt, 2026-07-19
 
 **Outcome: PASS for the exact legacy application release; CONTEXT / NO DRIVER BYTE CHANGE for Cascade.** The method, export, interface, deployment, and production-health gates closed. The plant source family remains `legacy-partial`, so this release does not invent an upstream build date, official NEON release, or query cutoff and does not authorize current-source or causal Driver promotion.
 
