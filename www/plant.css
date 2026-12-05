@@ -437,3 +437,25 @@
 
 /* units inside upper-cased labels stay lower case ("m²", never "M²") */
 .unit-lc { text-transform: none; }
+
+/* ---- sampling effort (2026-12) ------------------------------------------
+   One muted caption line under each annual chart, ending with the "How this
+   site was sampled" link, and the per-year effort table + dated notes it opens. */
+.effort-cap { font-size: 12px; line-height: 1.45; color: var(--muted); margin: 6px 2px 0; overflow-wrap: anywhere; }
+.how-sampled-link { color: var(--pine); font-weight: 600; white-space: nowrap; text-decoration: underline; text-underline-offset: 2px; }
+.how-sampled-link:focus-visible { outline: 2px solid var(--pine); outline-offset: 2px; border-radius: 3px; }
+[data-bs-theme="dark"] .how-sampled-link { color: var(--pine2); }
+.effort-intro { font-size: 13.5px; line-height: 1.5; margin: 0 0 6px; }
+.effort-tbl { width: 100%; border-collapse: collapse; font-size: 13px; margin: 4px 0 14px; font-variant-numeric: tabular-nums; }
+.effort-tbl th { text-align: left; color: var(--muted); font-weight: 600; font-size: 12px; line-height: 1.25;
+  border-bottom: 1px solid var(--line); padding: 4px 6px; vertical-align: bottom; }
+.effort-tbl td { padding: 3px 6px; border-bottom: 1px solid var(--line); color: var(--ink); }
+.effort-tbl tr.effort-out td { color: var(--muted); font-style: italic; }
+.effort-notes-h { font-weight: 700; font-size: 13.5px; color: var(--pine); margin: 4px 0 4px; }
+.effort-notes { margin: 0; padding-left: 18px; font-size: 13px; line-height: 1.45; overflow-wrap: anywhere; }
+.effort-notes li { margin-bottom: 6px; }
+.effort-notes .en-when { font-weight: 600; }
+.effort-notes .en-src { color: var(--muted); font-size: 12px; }
+@media (max-width: 420px) { .effort-tbl { font-size: 12px; } .effort-tbl th, .effort-tbl td { padding: 3px 4px; } }
+/* the site-picker hover label wraps instead of running off the map's edge */
+#picker-map .leaflet-tooltip { white-space: normal; width: max-content; max-width: min(300px, 78vw); }

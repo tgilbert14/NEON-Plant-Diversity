@@ -10,6 +10,8 @@ source("R/source_receipt.R")
 source("R/expected_qc.R")
 source("R/env_helpers.R")
 source("R/report_pdf.R")
+source("R/sampling_notes.R")
+source("scripts/plant_effort_table.R")
 
 assert <- function(ok, msg) if (!isTRUE(ok)) stop(msg, call. = FALSE)
 near <- function(x, y, tol = 1e-10) isTRUE(all.equal(x, y, tolerance = tol, check.attributes = FALSE))
@@ -225,34 +227,64 @@ set.seed(42)
 py_perm <- snapshot_by_plot_year(snap_fx[sample(seq_len(nrow(snap_fx))), ])
 assert(identical(sort(py$row_id), sort(py_perm$row_id)), "bout selection depends on input row order")
 
-# 2. Annual responses use the recurrent plot panel and never borrow an older bout.
-annual_fx <- rbind(
-  occ_row("SRER_001", "31_1", 2020, 1, "OLD", "Old species", cover = 90),
-  occ_row("SRER_001", "31_1", 2020, 2, "A", "Alpha species", cover = 10),
-  occ_row("SRER_001", "31_1", 2021, 1, "A", "Alpha species", cover = 20),
-  occ_row("SRER_002", "31_1", 2020, 1, "B", "Beta species", cover = 30),
-  occ_row("SRER_002", "31_1", 2021, 1, "B", "Beta species", cover = 40),
-  occ_row("SRER_003", "31_1", 2020, 1, "C", "Gamma species", cover = 99),
-  occ_row("SRER_003", "31_2", 2020, 1, "D", "Delta species", cover = 99))
+# 2. Annual responses (2026-12 effort contract): one fixed bout for the whole
+# record (the bout with the most plot-years), years below the effort floor
+# max(5, half the median plots per year) left out before the recurrent panel is
+# built, and the panel is the plots present in every remaining year.
+annual_fx <- do.call(rbind, c(
+  lapply(sprintf("SRER_%03d", 1:6), function(p) rbind(
+    occ_row(p, "31_1", 2020, 1, "A", "Alpha species", cover = 10),
+    occ_row(p, "31_1", 2021, 1, "A", "Alpha species", cover = 20))),
+  list(
+    # a second visit to one plot in 2020: never used, the fixed bout is 1
+    occ_row("SRER_001", "31_1", 2020, 2, "OLD", "Old species", cover = 50),
+    occ_row("SRER_001", "31_1", 2020, 2, "A", "Alpha species", cover = 40),
+    # a plot surveyed in 2020 only: not recurrent
+    occ_row("SRER_007", "31_1", 2020, 1, "C", "Gamma species", cover = 99),
+    occ_row("SRER_007", "31_2", 2020, 1, "D", "Delta species", cover = 99),
+    # 2022: two plots, below the floor of 5 -> hollow, never shrinks the panel
+    occ_row("SRER_001", "31_1", 2022, 1, "A", "Alpha species", cover = 70),
+    occ_row("SRER_002", "31_1", 2022, 1, "A", "Alpha species", cover = 70))))
+assert(identical(annual_fixed_bout(annual_fx), "1"), "the fixed bout is not the bout with the most plot-years")
 rich_ts <- balanced_plant_metric_series(annual_fx, "richness")
-assert(identical(attr(rich_ts, "panel_plotIDs"), c("SRER_001", "SRER_002")),
-       "changing plot effort leaked into the recurrent panel")
-assert(all(rich_ts$n_plots == 2L) && near(rich_ts$value, c(1, 1)),
-       "annual richness is not a mean plot-level balanced estimand")
+assert(identical(attr(rich_ts, "panel_plotIDs"), sprintf("SRER_%03d", 1:6)),
+       "changing plot effort or a thin year leaked into the recurrent panel")
+assert(identical(rich_ts$in_panel, c(TRUE, TRUE, FALSE)) && identical(rich_ts$n_plots, c(6L, 6L, 2L)) &&
+       near(rich_ts$value, c(1, 1, 1)) && is.null(attr(rich_ts, "unavailable")),
+       "annual richness is not the fixed-bout, floored, balanced estimand")
+assert(identical(rich_ts$note[3], "2022: 2 plots surveyed, below this site's effort floor; not in the trend panel.") &&
+       all(is.na(rich_ts$note[1:2])) && near(attr(rich_ts, "floor"), 5),
+       "a year below the effort floor does not carry the floor note")
 cov_ts <- balanced_plant_metric_series(annual_fx, "total_cover")
-assert(near(cov_ts$value, c(20, 30)), "annual cover pooled an older bout or a non-recurrent plot")
+assert(near(cov_ts$value[cov_ts$in_panel], c(10, 20)) && near(cov_ts$value[!cov_ts$in_panel], 70),
+       "annual cover pooled the other bout or a non-recurrent plot")
+eff_fx <- annual_plot_effort(annual_plant_metrics(annual_fx))
+assert(identical(eff_fx$n_plots, c(7L, 6L, 2L)) && identical(eff_fx$thin, c(FALSE, FALSE, TRUE)) &&
+       near(attr(eff_fx, "median_plots"), 6),
+       "the effort table does not count plots in the fixed bout")
+# fewer than 5 plots in every year: no trend at all, and the message says why
+tiny_fx <- annual_fx[annual_fx$plotID %in% c("SRER_001", "SRER_002") & annual_fx$bout == 1, ]
+tiny_ts <- balanced_plant_metric_series(tiny_fx, "richness")
+assert(identical(attr(tiny_ts, "unavailable"), ANNUAL_UNAVAILABLE_TXT) && !any(tiny_ts$in_panel) &&
+       identical(ANNUAL_UNAVAILABLE_TXT, "Annual trend unavailable: too few plots were surveyed in every year."),
+       "a panel under 5 plots was drawn as a trend")
+assert(identical(trend_segments(c(2015, 2016, 2017, 2019, 2020, 2022)), c(1L, 1L, 1L, 2L, 2L, 3L)) &&
+       identical(trend_segments(c(2018, 2019)), c(1L, 2L)),
+       "a trend line crosses a gap year or the 2019 redesign")
 trend_fx <- rbind(
   annual_fx,
   # A plot with 1 m^2 presence but no recorded cover enters the richness panel
   # (annual richness is the 1 m^2 grain) but not the introduced-cover panel.
-  occ_row("SRER_004", "31_1_1", 2020, 1, "E", "Epsilon species", "Introduced", "I", scale = 1, cover = NA),
-  occ_row("SRER_004", "31_1_1", 2021, 1, "E", "Epsilon species", "Introduced", "I", scale = 1, cover = NA))
+  occ_row("SRER_008", "31_1_1", 2020, 1, "E", "Epsilon species", "Introduced", "I", scale = 1, cover = NA),
+  occ_row("SRER_008", "31_1_1", 2021, 1, "E", "Epsilon species", "Introduced", "I", scale = 1, cover = NA))
 trend <- native_trend(trend_fx)
 pct_support <- balanced_plant_metric_series(trend_fx, "pct_introduced")
 rich_support <- balanced_plant_metric_series(trend_fx, "n_introduced")
+in_tr <- trend$in_panel
 assert(identical(trend$n_plots, pct_support$n_plots) &&
        identical(trend$n_sampling_units, pct_support$n_sampling_units) &&
-       all(rich_support$n_plots > trend$n_plots) && all(trend$n_introduced == 0),
+       all(rich_support$n_plots[rich_support$in_panel] > trend$n_plots[in_tr]) &&
+       all(trend$n_introduced == 0) && identical(trend$in_panel, c(TRUE, TRUE, FALSE)),
        "introduced-cover trend labels support from the richness panel")
 set.seed(99)
 rich_perm <- balanced_plant_metric_series(annual_fx[sample(seq_len(nrow(annual_fx))), ], "richness")
@@ -487,7 +519,8 @@ annual_h <- do.call(rbind, lapply(2019:2022, function(y) {
   base <- rbind(
     occ_row("SRER_001", "31_1_1", y, 1, "A", "A species"), occ_row("SRER_001", "31_1_1", y, 1, "B", "B species"),
     occ_row("SRER_001", "32_1_2", y, 1, "A", "A species"), occ_row("SRER_001", "32_1_2", y, 1, "C", "C species"),
-    occ_row("SRER_002", "31_1_1", y, 1, "A", "A species"), occ_row("SRER_002", "31_1_1", y, 1, "D", "D species"))
+    do.call(rbind, lapply(sprintf("SRER_%03d", 2:5), function(p) rbind(
+      occ_row(p, "31_1_1", y, 1, "A", "A species"), occ_row(p, "31_1_1", y, 1, "D", "D species")))))
   if (y %% 2 == 1) base <- rbind(base,
     occ_row("SRER_001", "31_10_1", y, 1, "E", "E species", cover = NA, scale = 10),
     occ_row("SRER_001", "31_100", y, 1, "F", "F species", cover = NA, scale = 100),
@@ -495,15 +528,8 @@ annual_h <- do.call(rbind, lapply(2019:2022, function(y) {
   base
 }))
 rich_h <- balanced_plant_metric_series(annual_h, "richness")
-assert(nrow(rich_h) == 4L && near(rich_h$value, rep(2, 4)),
+assert(nrow(rich_h) == 4L && all(rich_h$in_panel) && near(rich_h$value, rep(2, 4)),
        "annual richness follows the biennial 10/100 m^2 schedule")
-dbs <- design_break_shapes(2016:2024)
-assert(length(dbs$shapes) == 2L && length(dbs$annotations) == 2L &&
-       length(design_break_shapes(2020:2024)$shapes) == 0L &&
-       length(design_break_shapes(2020:2025)$shapes) == 1L,
-       "design breaks are not limited to [min(years), max(years) + 1]")
-assert(identical(vapply(dbs$annotations, function(a) a$yshift, numeric(1)), c(0, 13)),
-       "adjacent design-break labels (2018, 2019) must sit on separate rows")
 
 # (i) Environment verdicts need p < 0.10 and at least six matched years.
 assert(identical(env_verdict(0.9, 0.2, 5)$word, "no clear pattern") &&
@@ -754,5 +780,274 @@ assert(o$richness == h$species && o$n_plots == h$n_plots &&
        near(unname(o$species_area), unname(h$species_area)) && near(o$chao2, h$chao2) &&
        o$S_obs == h$S_obs,
        "the independent oracle disagrees with the app helpers on SRER")
+
+# ---- 2026-12 sampling-effort contract: real sites -----------------------------
+# Every estimator the effort audit changed, on a bundled site where the old and
+# new values differ (the comment gives the value the app showed before).
+srer_pm <- annual_plant_metrics(srer$occ, ground = srer$ground)
+srer_eff <- annual_plot_effort(srer_pm)
+# D2: SRER is surveyed twice in some years; bout 2 has the most 1 m^2 plot-years,
+# so every year uses bout 2 (before: the latest bout per plot, mixing seasons).
+assert(identical(attr(srer_pm, "fixed_bout"), "2") && identical(attr(srer_pm, "n_bouts"), 2L) &&
+       all(srer_pm$selected_bout == "2") && nrow(attr(srer_pm, "bout_dropped")) > 0L,
+       "SRER does not use one fixed bout (2) for the whole record")
+assert(identical(annual_bout_line("2", 2L),
+                 "Bout 2 only: NEON surveys this site twice in some years, and every year here uses its bout 2 visit.") &&
+       is.null(annual_bout_line("1", 1L)),
+       "the fixed-bout line is wrong, or shown at a one-bout site")
+# D1: the floor is max(5, half of 33) = 16.5 plots; 2024 has 16 bout-2 plots.
+assert(identical(as.integer(srer_eff$year), 2016:2024) &&
+       identical(srer_eff$n_plots, c(33L, 33L, 33L, 33L, 24L, 33L, 33L, 33L, 16L)) &&
+       identical(srer_eff$thin, c(rep(FALSE, 8), TRUE)) &&
+       near(attr(srer_eff, "floor"), 16.5) && near(attr(srer_eff, "median_plots"), 33),
+       "SRER effort table or floor moved")
+srer_rich <- balanced_plant_metric_series(srer$occ, "richness", srer$ground, srer_pm)
+# SRER 2024 mean 1 m^2 richness: before 6.41 (17 bout-1 plots at 8.47 with 16
+# bout-2 plots at 4.36), now 4.36 from the 16 bout-2 plots, hollow, not in the trend.
+assert(length(attr(srer_rich, "panel_plotIDs")) == 24L &&
+       identical(srer_rich$in_panel, c(rep(TRUE, 8), FALSE)) &&
+       near(srer_rich$value[srer_rich$year == 2024], 4.364583333333333, tol = 1e-9) &&
+       near(srer_rich$value[srer_rich$year == 2023], 5.183333333333334, tol = 1e-9) &&
+       all(srer_rich$selected_bouts == "2"),
+       "SRER annual richness is not the bout-2, floored, 24-plot panel series")
+srer_it <- native_trend(srer$occ, srer$ground, srer_pm)
+# SRER 2020 introduced cover: before it mixed 6 bout-1 plots (2.4%) with 24
+# bout-2 plots (20.1%); now the 24 bout-2 plots only.
+assert(near(srer_it$pct_introduced[srer_it$year == 2020], 20.1) &&
+       identical(srer_it$n_plots[srer_it$year == 2020], 24L),
+       "SRER 2020 introduced cover still mixes bouts")
+srer_set <- site_effort_table(srer$occ, srer$ground, srer_pm)
+assert(identical(srer_set$n_plots_all_grains, c(33L, 33L, 17L, 33L, 0L, 33L, 0L, 33L, 0L)) &&
+       identical(srer_set$in_trend, c(rep(TRUE, 8), FALSE)) &&
+       identical(attr(srer_set, "fixed_bout"), "2"),
+       "SRER sampling-effort table is wrong")
+# The Atlas feed (data/annual_signals.rds) for SRER: the app's own functions,
+# value filled on a thin year, effort in 1 m^2 quadrat-visits, the bout named.
+srer_sig <- plant_annual_signals("SRER", srer$occ, srer$ground)
+assert(identical(names(srer_sig), c("site", "year", "signal", "value", "unit", "effort",
+                                    "effort_unit", "thin", "note")) &&
+       nrow(srer_sig) == 18L && all(is.finite(srer_sig$value)) &&
+       identical(sort(unique(srer_sig$signal)), c("plant_intro_pct", "plant_richness_m2")) &&
+       all(srer_sig$effort_unit == "1 m² quadrat-visits") &&
+       identical(srer_sig$year[srer_sig$thin], c(2024L, 2024L)) &&
+       all(grepl("bout 2 only", srer_sig$note, fixed = TRUE)),
+       "the SRER annual signals break the Atlas feed contract")
+s24 <- srer_sig[srer_sig$year == 2024 & srer_sig$signal == "plant_richness_m2", ]
+assert(near(s24$value, 4.364583, tol = 1e-12) && identical(s24$effort, 92) &&
+       identical(s24$note, "16 plots surveyed, below this site's floor of 16.5 plots; bout 2 only (NEON surveys this site twice in some years)."),
+       "the SRER 2024 Atlas row is not thin with its reason")
+s23 <- srer_sig[srer_sig$year == 2023 & srer_sig$signal == "plant_richness_m2", ]
+assert(near(s23$value, round(mean(srer_pm$richness[srer_pm$year == 2023]), 6), tol = 1e-12) &&
+       identical(s23$effort, as.numeric(sum(srer_pm$n_sampling_units[srer_pm$year == 2023]))) &&
+       identical(s23$note, "33 plots; bout 2 only (NEON surveys this site twice in some years)."),
+       "an Atlas value is not the mean over every plot surveyed in the fixed bout")
+committed_sig <- readRDS("data/annual_signals.rds")
+assert(isTRUE(all.equal(committed_sig[committed_sig$site == "SRER", ], srer_sig,
+                        check.attributes = FALSE, tolerance = 1e-9)),
+       "data/annual_signals.rds is not what plant_annual_signals() builds for SRER")
+# The feed meets the suite contract "neon-annual-signals-v1" (ci/test.sh also
+# rebuilds it and requires an identical() object).
+sig_types <- c(site = "character", year = "integer", signal = "character", value = "numeric",
+               unit = "character", effort = "numeric", effort_unit = "character",
+               thin = "logical", note = "character")
+assert(identical(class(committed_sig), "data.frame") &&
+       identical(names(committed_sig), names(sig_types)) &&
+       identical(unname(vapply(committed_sig, function(x) class(x)[1], "")), unname(sig_types)),
+       "annual signals: not a plain data frame with the contract's columns, order and types")
+assert(!anyNA(committed_sig[, c("site", "year", "signal", "unit", "effort_unit", "thin", "note")]) &&
+       !anyDuplicated(committed_sig[, c("site", "year", "signal")]) &&
+       all(is.finite(committed_sig$value)) && all(is.finite(committed_sig$effort)) &&
+       all(committed_sig$effort >= 0) &&
+       all(tapply(committed_sig$unit, committed_sig$signal, function(u) length(unique(u))) == 1L) &&
+       identical(sort(unique(committed_sig$signal)), c("plant_intro_pct", "plant_richness_m2")) &&
+       all(is.finite(committed_sig$value[committed_sig$thin])),
+       "annual signals: an NA, a duplicate site-year-signal, a bad value or effort, or two units for one signal")
+assert(setequal(names(attributes(committed_sig)),
+                c("names", "row.names", "class", "contract", "product", "release", "data_through",
+                  "thin_rule", "signals", "survey_month")) &&
+       identical(attr(committed_sig, "contract"), "neon-annual-signals-v1") &&
+       identical(attr(committed_sig, "product"), "DP1.10058.001") &&
+       identical(attr(committed_sig, "release"), "RELEASE-2026") &&
+       identical(attr(committed_sig, "data_through"), "2024") &&
+       length(attr(committed_sig, "thin_rule")) == 1L && nzchar(attr(committed_sig, "thin_rule")) &&
+       identical(names(attr(committed_sig, "signals")), c("plant_richness_m2", "plant_intro_pct")) &&
+       is.integer(attr(committed_sig, "survey_month")) &&
+       identical(names(attr(committed_sig, "survey_month")), sort(as.character(neon_sites$site))),
+       "annual signals: the attributes are not the contract's set (and nothing else)")
+assert(!any(vapply(c(list(committed_sig), attributes(committed_sig)),
+                   function(x) inherits(x, c("Date", "POSIXt")), logical(1))) &&
+       !any(grepl("built|_at$|time", names(attributes(committed_sig)))),
+       "annual signals: a build date or time is in the file")
+# the usual survey month comes from the producer's per-visit effort table; a
+# bundle built before that table has no date at all, so the month is NA.
+sm_bundle <- list(occ = srer$occ, effort = data.frame(
+  year = c(2021L, 2022L, 2023L, 2023L, 2023L), bout = c("2", "2", "2", "1", "2"),
+  plotID = c("SRER_001", "SRER_001", "SRER_001", "SRER_001", "SRER_002"), scale = 1L,
+  n_subplots = 6L, n_subplots_impractical = c(0L, 0L, 0L, 0L, 6L),
+  sampling_impractical = "", end_month = c("2021-09", "2022-09", "2023-08", "2023-04", "2023-08"),
+  stringsAsFactors = FALSE))
+assert(identical(plant_survey_month(sm_bundle), 9L) && identical(plant_survey_month(srer), NA_integer_),
+       "plant_survey_month() is not the usual end month of the fixed bout's sampled visits")
+
+# SJER introduced cover: one start-up year (2015, 3 plots) used to shrink the
+# panel to 1 plot (2023 87.9%, 2024 88.6%); now 2015, 2020 and 2021 sit below the
+# floor and the panel is 23 plots (2023 72.5%, 2024 84.2%).
+sjer <- readRDS("data/sites/SJER.rds")
+sjer_it <- native_trend(sjer$occ, sjer$ground)
+assert(length(attr(sjer_it, "panel_plotIDs")) == 23L &&
+       identical(as.integer(sjer_it$year[!sjer_it$in_panel]), c(2015L, 2020L, 2021L)) &&
+       near(sjer_it$pct_introduced[sjer_it$year == 2023], 72.5) &&
+       near(sjer_it$pct_introduced[sjer_it$year == 2024], 84.2),
+       "SJER introduced-cover trend is not the floored 23-plot panel")
+# GRSM: bout 1 has the most plot-years, so 2016-2019 rest on 6 bout-1 plots and
+# are hollow (their 33-plot bout-2 surveys are not mixed in).
+grsm <- readRDS("data/sites/GRSM.rds")
+grsm_eff <- annual_plot_effort(annual_plant_metrics(grsm$occ, ground = grsm$ground))
+assert(identical(attr(grsm_eff, "fixed_bout"), "1") &&
+       identical(as.integer(grsm_eff$year[grsm_eff$thin]), 2016:2019) && all(grsm_eff$n_plots[grsm_eff$thin] == 6L),
+       "GRSM fixed bout or thin years moved")
+# OAES: bout 2 is fixed; 2015 had only a bout-1 survey and drops out with a note.
+oaes <- readRDS("data/sites/OAES.rds")
+oaes_set <- site_effort_table(oaes$occ, oaes$ground)
+assert(identical(attr(oaes_set, "fixed_bout"), "2") &&
+       identical(oaes_set$note[oaes_set$year == 2015], "2015: no bout 2 survey; not in the trend panel.") &&
+       identical(oaes_set$n_plots[oaes_set$year == 2015], 0L) &&
+       identical(as.integer(oaes_set$year[!oaes_set$in_trend]), c(2015L, 2023L)),
+       "OAES years without the fixed bout or below the floor are not marked")
+
+# D3: the site-card headline is mean species per 400 m^2 plot of the grain
+# event.  STEI: before "230 species" (10 plots, 2023), now 72.1 per plot.
+stei <- readRDS("data/sites/STEI.rds")
+stei_row <- site_index_row("STEI", stei)
+committed_index <- readRDS("data/site_index.rds")
+assert(identical(stei_row$richness, 230L) && identical(stei_row$n_plots, 10L) &&
+       near(stei_row$mean_plot_richness, 72.1) && identical(stei_row$grain_year, 2023L) &&
+       isTRUE(all.equal(committed_index[committed_index$site == "STEI", names(stei_row)], stei_row,
+                        check.attributes = FALSE)),
+       "STEI site-index row (mean species per plot, grain year) moved")
+
+# D4: completeness at a common effort of 10 plots.  STEI has exactly 10 plots, so
+# the one 10-plot subset equals the full share; SRER (33 plots) drops from 52%
+# to 42.9% because 10 plots find fewer reference species than 33.
+plant_authority <- readRDS("data/authority/plants_lookup.rds")
+stei_exp <- load_expected("STEI", "data/expected")
+srer_exp <- load_expected("SRER", "data/expected")
+stei_full <- expected_vs_observed(stei$occ, stei_exp, plant_authority, ground = stei$ground)
+stei_r10 <- completeness_r10(stei$occ, stei_exp, plant_authority, ground = stei$ground, site = "STEI")
+assert(identical(stei_r10$n_subsets, 1L) && near(stei_r10$pct, round(stei_full$overlap_pct, 1)) &&
+       near(stei_r10$pct, 63.8) && identical(stei_r10$n_plots, 10L),
+       "completeness_r10() does not equal the full share when the event has exactly 10 plots")
+set.seed(20261204); seed_before <- .Random.seed
+srer_r10 <- completeness_r10(srer$occ, srer_exp, plant_authority, ground = srer$ground, site = "SRER")
+assert(identical(seed_before, .Random.seed), "completeness_r10() changed the caller's random stream")
+srer_r10b <- completeness_r10(srer$occ, srer_exp, plant_authority, ground = srer$ground, site = "SRER")
+assert(near(srer_r10$pct, 42.9) && identical(srer_r10$n_subsets, 200L) && identical(srer_r10$n_plots, 33L) &&
+       identical(srer_r10, srer_r10b),
+       "completeness_r10() is not the deterministic 200-subset mean at SRER")
+assert(is.na(completeness_r10(srer$occ[srer$occ$plotID %in% sprintf("SRER_%03d", 1:9), ], srer_exp,
+                              plant_authority, site = "SRER")$pct),
+       "completeness_r10() reported a share with fewer than 10 plots")
+
+# D7: the dated sampling notes (R/sampling_notes.R).  The measured counts are
+# recomputed from every bundle by scripts/verify_bundle.R.
+assert(identical(names(SAMPLING_NOTES), c("site", "start", "end", "kind", "label", "text",
+                                          "source_label", "source_url")) &&
+       all(SAMPLING_NOTES$kind %in% c("design", "gap", "site", "method")) &&
+       all(SAMPLING_NOTES$site %in% c("all", as.character(neon_sites$site))) &&
+       all(nchar(SAMPLING_NOTES$label) <= 40L) &&
+       all(lengths(strsplit(SAMPLING_NOTES$text, "[[:space:]]+")) <= 30L) &&
+       all(is.na(SAMPLING_NOTES$end) | SAMPLING_NOTES$end >= SAMPLING_NOTES$start) &&
+       !any(grepl("—|–", c(SAMPLING_NOTES$label, SAMPLING_NOTES$text, SAMPLING_NOTES$source_label))) &&
+       all(nzchar(SAMPLING_NOTES$source_label)) &&
+       !anyDuplicated(SAMPLING_NOTES[, c("site", "start", "kind")]),
+       "a SAMPLING_NOTES row breaks the table contract (label <= 40 characters, text <= 30 words, no dashes)")
+assert(all(is.na(SAMPLING_NOTES$source_url) ==
+             (SAMPLING_NOTES$source_label == "Measured in the bundle; no NEON change-log entry")),
+       "a sampling note without a NEON source is not marked as measured")
+# Every measured thin year (SAMPLING_THIN_YEARS, recomputed from the bundles by
+# scripts/verify_bundle.R) has a note of its site that states its count, and
+# every measured note covers only listed years.
+for (j in seq_len(nrow(SAMPLING_THIN_YEARS))) {
+  r <- SAMPLING_THIN_YEARS[j, ]
+  hits <- sampling_notes_in_year(r$site, r$year)
+  hits <- hits[hits$site == r$site, , drop = FALSE]
+  txt <- gsub("COVID-19", "COVID", paste(hits$text, collapse = " "), fixed = TRUE)
+  nums <- as.integer(regmatches(txt, gregexpr("\\b[0-9]+\\b", txt))[[1]])
+  nums <- nums[nums < 1900L]
+  ok <- nrow(hits) > 0L && (if (r$n_plots == 0L) grepl("^No plant survey", txt) else
+    r$n_plots %in% nums || (length(nums) >= 2L && r$n_plots >= min(nums) && r$n_plots <= max(nums)))
+  assert(ok, sprintf("thin year %s %d (%d plots) has no dated note stating its count", r$site, r$year, r$n_plots))
+}
+measured_rows <- SAMPLING_NOTES[SAMPLING_NOTES$source_label %in% c(
+  "NEON change log 17950", "NEON change log 68518",
+  "Measured in the bundle; no NEON change-log entry"), , drop = FALSE]
+for (j in seq_len(nrow(measured_rows))) {
+  r <- measured_rows[j, ]
+  yrs <- seq(as.integer(format(r$start, "%Y")), as.integer(format(r$end, "%Y")))
+  assert(all(paste(r$site, yrs) %in% paste(SAMPLING_THIN_YEARS$site, SAMPLING_THIN_YEARS$year)),
+         sprintf("the %s note '%s' covers a year that is not a measured thin year", r$site, r$label))
+}
+srer_notes <- sampling_notes_for("SRER")
+assert(all(srer_notes$site == "all") && !is.unsorted(srer_notes$start) &&
+       identical(sampling_notes_for("YELL")$label[sampling_notes_for("YELL")$site == "YELL"],
+                 c("2020: COVID, 10 plots", "2022: flood, no survey")),
+       "sampling_notes_for() did not pick the network-wide plus the site's own rows")
+assert(identical(sampling_note_when(as.Date(c("2019-01-01", "2020-01-01", "2022-01-01", "2025-12-31")),
+                                    as.Date(c(NA, "2020-12-31", "2024-12-31", NA))),
+                 c("2019 on", "2020", "2022 to 2024", "December 2025 on")),
+       "sampling_note_when() reads a date wrongly")
+assert(identical(names(sampling_notes_csv("SERC")), names(SAMPLING_NOTES)) &&
+       !anyNA(sampling_notes_csv("SERC")) && "SERC" %in% sampling_notes_csv("SERC")$site,
+       "sampling_notes.csv is not the table with blanks for an open end or a missing link")
+# On a chart: the open 2019 design row is the only dashed line inside 2016-2024
+# at SRER; at YELL the 2020 and 2022 gaps are bands, and labels three years
+# apart share a row while neighbours stack.
+mk_srer <- sampling_marks("SRER", 2016:2024)
+assert(length(mk_srer$shapes) == 1L && identical(mk_srer$shapes[[1]]$type, "line") &&
+       near(mk_srer$shapes[[1]]$x0, 2018.5) && identical(mk_srer$annotations[[1]]$text, "6 quadrats per plot from 2019"),
+       "SRER design line is not the 2019 change alone")
+mk_yell <- sampling_marks("YELL", 2016:2024)
+assert(identical(vapply(mk_yell$shapes, `[[`, "", "type"), c("line", "rect", "rect")) &&
+       near(vapply(mk_yell$shapes, `[[`, 0, "x0"), c(2018.5, 2019.5, 2021.5)) &&
+       near(vapply(mk_yell$shapes, `[[`, 0, "x1"), c(2018.5, 2020.5, 2022.5)) &&
+       identical(vapply(mk_yell$annotations, function(a) a$yshift, numeric(1)), c(0, 13, 0)) &&
+       all(nzchar(vapply(mk_yell$annotations, `[[`, "", "hovertext"))),
+       "YELL gap bands or label rows are wrong")
+# On a phone (25 px a year) the labels are wider than three years: each takes a
+# row of its own, the last one turns to end at its line, and the axis keeps the
+# plotted years (the caller fixes it to xrange).
+mk_phone <- sampling_marks("YELL", 2016:2024, px_per_year = 25)
+assert(identical(vapply(mk_phone$annotations, function(a) a$yshift, numeric(1)), c(0, 13, 26)) &&
+       identical(vapply(mk_phone$annotations, `[[`, "", "xanchor"), c("left", "left", "right")) &&
+       identical(mk_phone$n_rows, 3L) && near(mk_phone$xrange, c(2015.5, 2024.5)),
+       "narrow-chart labels overprint, or the x range follows the labels")
+assert(length(sampling_marks("SRER", 2020:2024)$shapes) == 0L &&
+       length(sampling_marks("SRER", 2019:2024)$shapes) == 0L &&
+       length(sampling_marks("SRER", integer())$shapes) == 0L,
+       "a design line was drawn outside the plotted years")
+
+# D8: the producer's per-visit effort table keeps samplingImpractical by exact
+# token ("OK" = sampled) and the visit's end month; a skipped subplot counts.
+eff_d1 <- data.frame(
+  siteID = "SRER", plotID = c("SRER_001", "SRER_001", "SRER_001", "SRER_002", "SRER_003", "JORN_001"),
+  subplotID = c("31_1_1", "31_1_2", "32_1_1", "31_1_1", "31_1_1", "31_1_1"),
+  boutNumber = c("2", "2", "2", "2", "1", "2"),
+  endDate = c("2023-08-29", "2023-09-02", "2023-09-02", "2023-08-30", "2026-11-01", "2023-08-30"),
+  # "location flooded" is the example NEON gives in change log 16208
+  samplingImpractical = c(NA, "OK", "location flooded", NA, NA, NA),
+  release = "RELEASE-2026", stringsAsFactors = FALSE)
+eff_d2 <- data.frame(
+  siteID = "SRER", plotID = "SRER_001", subplotID = c("31_10_1", "31_100"), boutNumber = "2",
+  endDate = "2023-09-02", samplingImpractical = NA, release = "RELEASE-2026", stringsAsFactors = FALSE)
+eff_tab <- plant_effort_table(eff_d1, eff_d2, "SRER", "2013-01-01", "2026-09-30", "RELEASE-2026")
+assert(identical(names(eff_tab), c("year", "bout", "plotID", "scale", "n_subplots",
+                                   "n_subplots_impractical", "sampling_impractical", "end_month")) &&
+       identical(eff_tab$plotID, c("SRER_001", "SRER_001", "SRER_001", "SRER_002")) &&
+       identical(eff_tab$scale, c(1L, 10L, 100L, 1L)) &&
+       identical(eff_tab$n_subplots[1], 3L) && identical(eff_tab$n_subplots_impractical[1], 1L) &&
+       identical(eff_tab$sampling_impractical[1], "location flooded") &&
+       identical(eff_tab$end_month[1], "2023-09") &&
+       identical(attr(eff_tab, "excluded_rows"), 2L),
+       "plant_effort_table() is not the per-visit effort table (or kept a row outside the site or window)")
 
 cat("science-contract fixtures: PASS\n")

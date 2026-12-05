@@ -116,8 +116,11 @@ server <- function(input, output, session) {
           div(class = "sc-emoji", bs_icon("flower1")),
           div(class = "sc-body",
             div(class = "sc-name", tags$b(r$site), sprintf(" · %s", r$name)),
-            div(class = "sc-meta", sprintf("%s · %s species · %s%% introduced cover",
-              r$state, r$richness, ifelse(is.na(r$pct_introduced), "n/a", sprintf("%.1f", r$pct_introduced))))))
+            # headline: mean species per 400 m² plot; the total names its plots and year
+            div(class = "sc-meta", sprintf("%s · %s · %s%% introduced cover",
+              r$state, site_plot_richness_label(r$mean_plot_richness) %||% sprintf("%s species", r$richness),
+              ifelse(is.na(r$pct_introduced), "n/a", sprintf("%.1f", r$pct_introduced)))),
+            div(class = "sc-meta", site_total_label(r$richness, r$n_plots, r$grain_year))))
       }))
   })
 
@@ -240,18 +243,24 @@ server <- function(input, output, session) {
     pir <- if (is.finite(row$pct_introduced[1])) sprintf("%.1f%%", row$pct_introduced[1]) else "n/a"
     fam <- if (!is.na(row$dominant_family[1]) && nzchar(as.character(row$dominant_family[1])))
       sprintf("<div class='pm-pop-sp'>Top family: %s</div>", htmltools::htmlEscape(row$dominant_family[1])) else ""
+    # headline: mean species per 400 m² plot; the total follows with its plots and year
+    rich <- if (is.finite(row$mean_plot_richness[1]))
+      sprintf("<b>%.1f</b> species per 400 m² plot", row$mean_plot_richness[1]) else
+      sprintf("<b>%s</b> species", row$richness[1] %||% "?")
     htmltools::HTML(sprintf(
       "<div class='pm-pop site-pop'>
          <div class='pm-pop-t'>\U0001F33F %s <span class='sp-code'>(%s)</span></div>
          <div class='pm-pop-s'>%s</div>
-         <div class='pm-pop-n'><b>%s</b> species &middot; <b>%s</b> introduced cover</div>
+         <div class='pm-pop-n'>%s &middot; <b>%s</b> introduced cover</div>
+         <div class='pm-pop-s'>%s</div>
          %s
          <div class='sp-actions'>
            <button type='button' class='sp-btn sp-go' onclick=\"%ssmtLoadStart('%s · loading');Shiny.setInputValue('siteExplore','%s',{priority:'event'});\">Explore this site &rarr;</button>
            <button type='button' class='sp-btn sp-info' onclick=\"Shiny.setInputValue('siteInfo','%s',{priority:'event'});\">About this site</button>
          </div>
        </div>",
-      htmltools::htmlEscape(nm), code, where, row$richness[1] %||% "?", pir, fam,
+      htmltools::htmlEscape(nm), code, where, rich, pir,
+      htmltools::htmlEscape(site_total_label(row$richness[1], row$n_plots[1], row$grain_year[1])), fam,
       CLOSE_PICKER_POPUP_JS, gsub("['\"]", "", nm), code, code))
   }
 
@@ -288,9 +297,14 @@ server <- function(input, output, session) {
           div(class = "si-coords", "\U0001F4CD ", coords)),
         div(class = "si-sec",
           div(class = "si-h", "What's been collected"),
+          # headline: mean species per 400 m² plot; the site total depends on how
+          # many plots NEON surveyed, so it follows with its plots and year
           div(class = "si-stats",
-            stat(row$richness[1], "species"),
+            if (is.finite(row$mean_plot_richness[1]))
+              stat(sprintf("%.1f", row$mean_plot_richness[1]), "species per 400 m² plot")
+            else stat(row$richness[1], "species"),
             stat(row$n_plots[1], "plots")),
+          div(class = "si-row", site_total_label(row$richness[1], row$n_plots[1], row$grain_year[1])),
           div(class = "si-row si-star", "Introduced cover: ", tags$b(pir)),
           if (!is.na(row$dominant_family[1]) && nzchar(as.character(row$dominant_family[1])))
             div(class = "si-row si-star", "Top family: ", tags$i(row$dominant_family[1])) else NULL)))
@@ -306,15 +320,21 @@ server <- function(input, output, session) {
     pip_pal  <- leaflet::colorNumeric("YlOrBr", domain = c(0, mx), na.color = "#c9d3bb")
     comp_pal <- leaflet::colorNumeric(c("#E7E0CC", "#7FB07A", "#1F5C3D"), domain = c(0, 100), na.color = "#c9d3bb")
     color_by <- function() input$splashColorBy %||% "invasion"
+    # Completeness is coloured by the share found in 10 plots (D4,
+    # completeness_r10()): the full-event share grows with the number of plots
+    # NEON surveyed, so it would rank effort as much as flora.
     mapPickerServer("picker", site_table = site_table, radius_metric = "n_plots",
       color_fn = function(st) if (identical(color_by(), "completeness"))
-          comp_pal(st$pct_detected) else pip_pal(st$pct_introduced),
-      label_fn = function(r) sprintf("<b>%s</b> · %s, %s<br><b>%s</b> sampled plots · <b>%s</b> species · <b>%s</b> introduced cover · %s",
-        r$site, r$name %||% r$site, r$state %||% "", r$n_plots %||% "?", r$richness %||% "?",
+          comp_pal(st$pct_detected_r10) else pip_pal(st$pct_introduced),
+      label_fn = function(r) sprintf("<b>%s</b> · %s, %s<br>%s · <b>%s</b> introduced cover<br>%s<br>%s",
+        r$site, r$name %||% r$site, r$state %||% "",
+        if (is.finite(r$mean_plot_richness)) sprintf("<b>%.1f</b> species per 400 m² plot", r$mean_plot_richness)
+        else sprintf("<b>%s</b> species", r$richness %||% "?"),
         if (is.finite(r$pct_introduced)) sprintf("%.1f%%", r$pct_introduced) else "n/a",
-        if (is.finite(r$pct_detected)) sprintf("<b>%s%%</b> reference flora detected", round(r$pct_detected))
-        else if (grepl("^cropland", as.character(r$completeness_status %||% ""))) "no native reference (cropland)"
-        else "no ref list"),
+        htmltools::htmlEscape(site_total_label(r$richness, r$n_plots, r$grain_year)),
+        completeness_tooltip(r$pct_detected, r$completeness_n_plots %||% r$n_plots, r$grain_year,
+                             r10 = r$pct_detected_r10, status = r$completeness_status,
+                             colour = identical(color_by(), "completeness"))),
       popup_fn = site_popup_html)
   })
   # "Explore this site" (map popup OR About-modal footer) -> sync the sidebar to
@@ -330,8 +350,8 @@ server <- function(input, output, session) {
   output$splashLegend <- renderUI({
     if (identical(input$splashColorBy %||% "invasion", "completeness"))
       div(class = "splash-legend",
-        span(class = "sl-ramp sl-comp"), " low → high % of the NRCS reference flora detected",
-        span(class = "sl-na"), " grey = no reference list bundled, or a cropland site where no native reference applies")
+        span(class = "sl-ramp sl-comp"), " low → high % of the NRCS reference list found in 10 plots, so sites compare at equal effort",
+        span(class = "sl-na"), " grey = no reference list bundled, a cropland site where no native reference applies, or under 10 plots surveyed")
     else
       div(class = "splash-legend",
         span(class = "sl-ramp sl-inv"), " low → high % introduced cover (how invaded)")
@@ -437,17 +457,23 @@ server <- function(input, output, session) {
     # (presence-only -> -1 so it ranks below all real cover) and point the visible
     # column's order at it via orderData; the key column is hidden from view.
     cov_sort <- ifelse(is.na(d$mean_cover), -1, d$mean_cover)
+    # Plots reads n/N: the grain-event plots where the species was found out of
+    # the plots surveyed there (sites range 8 to 33).  It sorts by the share.
+    n_surveyed <- SITE_INDEX$n_plots[match(d$site, SITE_INDEX$site)]
     out <- data.frame(Site = sprintf("%s &middot; %s", d$site, vapply(d$site, site_name_of, "")),
-                      `% cover` = cov, Plots = d$n_plots, Years = yrs,
+                      `% cover` = cov, `Plots found / surveyed` = plots_of_label(d$n_plots, n_surveyed),
+                      Years = yrs,
                       Go = vapply(d$site, search_go_btn, ""),
                       `_cov_sort` = cov_sort,
+                      `_plot_sort` = ifelse(is.finite(n_surveyed) & n_surveyed > 0, d$n_plots / n_surveyed, -1),
                       check.names = FALSE, stringsAsFactors = FALSE)
     datatable(out, rownames = FALSE, escape = FALSE, selection = "none",
               options = list(pageLength = 12, dom = "tip",
                              columnDefs = list(
                                list(orderable = FALSE, targets = 4),
                                list(orderData = 5, targets = 1),   # "% cover" sorts by hidden numeric key
-                               list(visible = FALSE, targets = 5)  # hide the sort key column
+                               list(orderData = 6, targets = 2),   # plots sort by the share found
+                               list(visible = FALSE, targets = c(5, 6))  # hide the sort key columns
                              )))
   })
 
@@ -767,11 +793,14 @@ server <- function(input, output, session) {
   output$hillInsight <- renderUI({
     occ <- rv$cover; req(has_rows(occ)); h <- hill_site(occ); req(!is.null(h))
     even <- round(h["q1"] / h["q0"], 2)
+    # q0 is a species count, so it grows with the quadrats behind it (D5)
+    m_quad <- tryCatch(chao2(occ)$m, error = function(e) NULL)
     tagList(
       insight_banner("diagram-2", tone = "navy",
         HTML(sprintf("In the 1 m² bout (%s), of <b>%.0f</b> species with cover, only <span class='ci-hero'>%.0f</span> are effectively common (q1). Evenness ≈ <b>%.2f</b>: %s.",
           ev_label("cover"), h["q0"], h["q1"], even, if (even < 0.25) "a few species dominate the cover" else "cover is fairly spread"))),
       p(class = "hill-foot", bsicons::bs_icon("info-circle"),
+        if (length(m_quad) && is.finite(m_quad)) sprintf(" q0 grows with the number of quadrats (%d).", as.integer(m_quad)) else NULL,
         " q1/q2 weight species by cover, an ocular index whose overlapping layers make it a relative measure, not a share of ground."))
   })
   output$chaoBanner <- renderUI({
@@ -847,59 +876,172 @@ server <- function(input, output, session) {
     content = function(file) utils::write.csv(hill_csv_df(), file, row.names = FALSE, na = ""),
     contentType = "text/csv")
 
-  # ---- design-break marks + split annual traces ---------------------------
-  # NEON changed the plot design in 2018/2019 (10 and 100 m² subplots surveyed
-  # every other year since 2019) and suspended sampling in 2026. Annual plant
-  # traces are split at 2019 so no line is ever drawn across the redesign.
-  design_breaks_layout <- function(years) {
-    empty <- list(shapes = list(), annotations = list())
-    years <- suppressWarnings(as.numeric(years)); years <- years[is.finite(years)]
-    if (!length(years) || !exists("design_break_shapes", mode = "function")) return(empty)
-    out <- tryCatch(design_break_shapes(years, dark = is_dark()), error = function(e) empty)
-    list(shapes = out$shapes %||% list(), annotations = out$annotations %||% list())
+  # ---- sampling effort: one effort table, one notes table ------------------
+  # annual_pm() is the site's plot-year table in its fixed bout (one bout for the
+  # whole record at a two-bout site), computed once per site and shared by the
+  # introduced-cover trend, the context tab and "How this site was sampled".
+  # Years below the effort floor, max(5, half the site's median plots per year),
+  # are drawn hollow and left out of every trend, correlation and ranking.
+  annual_pm <- reactive({ req(rv$occ); annual_plant_metrics(rv$occ, ground = rv$ground) })
+  site_effort <- reactive({ req(rv$occ); site_effort_table(rv$occ, rv$ground, pm = annual_pm()) })
+  # sampling_effort.csv: the effort table, with the bout and floor it was read against
+  sampling_effort_csv <- function() {
+    et <- tryCatch(site_effort(), error = function(e) NULL)
+    if (is.null(et) || !nrow(et))
+      return(data.frame(year = integer(), plots_surveyed_1m2 = integer(), quadrats_1m2 = integer(),
+                        plots_all_grains = integer(), in_trend = logical(), effort_note = character(),
+                        fixed_bout = character(), floor_plots = numeric(), stringsAsFactors = FALSE))
+    data.frame(year = et$year, plots_surveyed_1m2 = et$n_plots, quadrats_1m2 = et$n_quadrats,
+               plots_all_grains = et$n_plots_all_grains, in_trend = et$in_trend,
+               effort_note = ifelse(is.na(et$note), "", et$note),
+               fixed_bout = attr(et, "fixed_bout", exact = TRUE) %||% NA_character_,
+               floor_plots = attr(et, "floor", exact = TRUE) %||% NA_real_,
+               stringsAsFactors = FALSE)
   }
-  add_split_trace <- function(p, df, ycol, name, color, mcolor = color, width = 3, size = 9,
-                              textcol = NULL, hovertemplate = NULL, split = 2019) {
-    yr <- suppressWarnings(as.numeric(df$year))
-    first <- TRUE
-    for (seg in list(which(yr < split), which(yr >= split))) {
-      if (!length(seg)) next
-      s <- df[seg, , drop = FALSE]
-      p <- plotly::add_trace(p, x = s$year, y = s[[ycol]], type = "scatter", mode = "lines+markers",
-        name = name, legendgroup = name, showlegend = first,
-        line = list(color = color, width = width), marker = list(color = mcolor, size = size),
-        text = if (!is.null(textcol)) s[[textcol]] else NULL, hovertemplate = hovertemplate)
-      first <- FALSE
+
+  # Design lines and gap bands from SAMPLING_NOTES (R/sampling_notes.R).
+  # Design lines, gap bands and their labels for one annual chart.  The labels
+  # stack by their width on the plot as drawn (`output_id`'s width less the
+  # `side_px` its axes take), and the x axis is fixed to the plotted years, so a
+  # long label on a phone never stretches the axis.
+  sampling_layout <- function(years, output_id = NULL, side_px = 80) {
+    empty <- list(shapes = list(), annotations = list(), xaxis = list(), top = 40)
+    years <- suppressWarnings(as.numeric(years)); years <- years[is.finite(years)]
+    if (!length(years)) return(empty)
+    w <- if (!is.null(output_id)) session$clientData[[paste0("output_", output_id, "_width")]] else NULL
+    ppy <- if (is.numeric(w) && length(w) == 1L && is.finite(w) && w > side_px + 40)
+      (w - side_px) / (max(years) - min(years) + 1) else NULL
+    out <- tryCatch(sampling_marks(rv$site, years, dark = is_dark(), px_per_year = ppy), error = function(e) NULL)
+    if (is.null(out)) return(empty)
+    list(shapes = out$shapes %||% list(), annotations = out$annotations %||% list(),
+         xaxis = if (!is.null(out$xrange)) list(range = out$xrange, autorange = FALSE) else list(),
+         top = max(40, 24 + 13 * (out$n_rows %||% 0L)))
+  }
+  # The dated notes that touch one year, for a point's hover ("" when none).
+  year_notes_hover <- function(years) vapply(years, function(y) {
+    n <- tryCatch(sampling_notes_in_year(rv$site, y), error = function(e) NULL)
+    if (is.null(n) || !nrow(n)) return("")
+    n <- n[n$kind %in% c("gap", "site"), , drop = FALSE]
+    if (!nrow(n)) "" else paste0("<br>", htmltools::htmlEscape(n$text), collapse = "")
+  }, character(1))
+  # One annual series: solid points joined within each run of consecutive trend
+  # years (a run ends at a missing or thin year and at 2019, NEON's redesign, so
+  # no line crosses a gap), and hollow, unjoined points for the thin years.
+  add_trend_traces <- function(p, trend, thin, ycol, name, color, hover_trend, hover_thin, yaxis = NULL) {
+    if (!is.null(trend) && nrow(trend)) {
+      seg <- trend_segments(trend$year)
+      for (s in sort(unique(seg))) {
+        ix <- which(seg == s)
+        p <- plotly::add_trace(p, x = trend$year[ix], y = trend[[ycol]][ix], type = "scatter",
+          mode = "lines+markers", name = name, legendgroup = name, showlegend = FALSE, yaxis = yaxis,
+          line = list(color = color, width = 3), marker = list(color = color, size = 9),
+          text = hover_trend[ix], hovertemplate = "%{text}<extra></extra>")
+      }
     }
+    if (!is.null(thin) && nrow(thin) && any(is.finite(thin[[ycol]])))
+      p <- plotly::add_trace(p, x = thin$year, y = thin[[ycol]], type = "scatter", mode = "markers",
+        name = "below the effort floor", legendgroup = name, showlegend = FALSE, yaxis = yaxis,
+        marker = list(symbol = "circle-open", color = color, size = 10, line = list(width = 2)),
+        text = hover_thin, hovertemplate = "%{text}<extra></extra>")
     p
+  }
+  # "bout 2 only" at a two-bout site, nothing elsewhere.
+  bout_clause <- function(x) {
+    fb <- attr(x, "fixed_bout", exact = TRUE); nb <- attr(x, "n_bouts", exact = TRUE)
+    if (is.null(fb) || is.na(fb) || is.null(nb) || is.na(nb) || nb < 2L) "" else sprintf(", bout %s only", fb)
   }
 
   # ---- NATIVE vs INVASIVE -------------------------------------------------
+  native_series <- reactive({ req(rv$occ); native_trend(rv$occ, ground = rv$ground, pm = annual_pm()) })
   output$invTrend <- renderPlotly({
-    occ <- rv$occ; req(occ); nt <- native_trend(occ, ground = rv$ground); if (is.null(nt) || !nrow(nt)) return(note_plot("No introduced-cover trend"))
-    nt$hover <- sprintf("%d<br>%.1f%% introduced cover<br>%d recurrent plots · %d sampled 1 m² units<br>selected bout(s): %s",
-      nt$year, nt$pct_introduced, nt$n_plots, nt$n_sampling_units,
-      ifelse(is.na(nt$selected_bouts), "not recorded", nt$selected_bouts))
-    db <- design_breaks_layout(nt$year)
-    add_split_trace(plot_ly(), nt, "pct_introduced", "% introduced cover", DDL$introduced,
-      textcol = "hover", hovertemplate = "%{text}<extra></extra>") %>%
+    req(rv$occ); nt <- native_series()
+    if (is.null(nt) || !nrow(nt)) return(note_plot("No introduced-cover trend"))
+    if (!is.null(attr(nt, "unavailable", exact = TRUE)))
+      return(note_plot(attr(nt, "unavailable", exact = TRUE)))
+    tr <- nt[nt$in_panel %in% TRUE, , drop = FALSE]
+    th <- nt[!(nt$in_panel %in% TRUE) & is.finite(nt$pct_introduced), , drop = FALSE]
+    hover_tr <- sprintf("%d<br>%.1f%% of 1 m² cover introduced<br>mean of %d plots · %d 1 m² quadrats%s",
+      tr$year, tr$pct_introduced, tr$n_plots, tr$n_sampling_units, year_notes_hover(tr$year))
+    hover_th <- sprintf("%d<br>%.1f%% of 1 m² cover introduced (%d %s)<br>%s%s",
+      th$year, th$pct_introduced, th$n_plots, ifelse(th$n_plots == 1, "plot", "plots"),
+      htmltools::htmlEscape(ifelse(is.na(th$note), "", th$note)), year_notes_hover(th$year))
+    db <- sampling_layout(nt$year, "invTrend")
+    add_trend_traces(plot_ly(), tr, th, "pct_introduced", "% introduced cover", DDL$introduced,
+                     hover_tr, hover_th) %>%
       plotly_theme(legend = FALSE) %>%
-      plotly::layout(showlegend = FALSE, xaxis = list(title = "", dtick = 1),
-        yaxis = list(title = "% of cover introduced", rangemode = "tozero"),
-        shapes = db$shapes, annotations = db$annotations)
+      plotly::layout(showlegend = FALSE, xaxis = c(list(title = "", dtick = 1), db$xaxis),
+        yaxis = list(title = "% of 1 m² cover introduced", rangemode = "tozero"),
+        shapes = db$shapes, annotations = db$annotations, margin = list(t = db$top))
+  })
+  output$invTrendCap <- renderUI({
+    req(rv$occ); nt <- native_series(); req(!is.null(nt), nrow(nt) > 0)
+    if (!is.null(attr(nt, "unavailable", exact = TRUE)))
+      return(effort_caption(sprintf("%s The points would be a mean per plot of the introduced share of 1 m² cover.",
+                                    attr(nt, "unavailable", exact = TRUE))))
+    n_panel <- length(attr(nt, "panel_plotIDs", exact = TRUE))
+    effort_caption(sprintf("Each point is the mean introduced share of 1 m² cover over the same %d plots%s%s.",
+      n_panel, bout_clause(nt),
+      if (any(!(nt$in_panel %in% TRUE))) "; hollow points are years with too few plots surveyed" else ""))
   })
   output$invInsight <- renderUI({
-    occ <- rv$occ; req(occ); nt <- native_trend(occ, ground = rv$ground)
+    req(rv$occ); nt <- native_series()
     ur <- if (has_grain()) unknown_rate(rv$snap) else NA_real_; req(!is.null(nt))
-    fin <- nt[is.finite(nt$pct_introduced), , drop = FALSE]; req(nrow(fin) >= 1)
+    unk <- if (is.finite(ur)) sprintf("native status is unknown for %.0f%% of species in the %s full-grain survey.", ur, ev_year("grain"))
+           else "the unknown-status rate needs a full-grain survey, and none is bundled."
+    if (!is.null(attr(nt, "unavailable", exact = TRUE)))
+      return(insight_banner("shield-exclamation", tone = "terra",
+        HTML(sprintf("%s The %s full-grain survey still names every species recorded; %s",
+                     attr(nt, "unavailable", exact = TRUE), ev_year("grain"), unk))))
+    fin <- nt[nt$in_panel %in% TRUE & is.finite(nt$pct_introduced), , drop = FALSE]; req(nrow(fin) >= 1)
     last <- fin[nrow(fin), ]; first <- fin[1, ]
     dir <- if (nrow(fin) < 2 || last$pct_introduced == first$pct_introduced) "about the same as"
            else if (last$pct_introduced > first$pct_introduced) "up from" else "down from"
     insight_banner("shield-exclamation", tone = "terra",
-      HTML(sprintf("Within the recurrent panel of <b>%d plots</b>, introduced plants make up <span class='ci-hero'>%.1f%%</span> of relative cover in %d, %s %.1f%% in %d. These are descriptive registered endpoints; %s",
-        last$n_plots, last$pct_introduced, last$year, dir, first$pct_introduced, first$year,
-        if (is.finite(ur)) sprintf("native status is unknown for %.0f%% of species in the %s full-grain survey.", ur, ev_year("grain"))
-        else "the unknown-status rate needs a full-grain survey, and none is bundled.")))
+      HTML(sprintf("On the same <b>%d plots</b> each year, introduced plants make up <span class='ci-hero'>%.1f%%</span> of relative cover in %d, %s %.1f%% in %d. These are descriptive endpoints; %s",
+        last$n_plots, last$pct_introduced, last$year, dir, first$pct_introduced, first$year, unk)))
+  })
+
+  # ---- "How this site was sampled" ------------------------------------------
+  # One view, reached from the caption under every annual chart: the effort NEON
+  # spent here each year (measured from the bundle) and the site's dated notes.
+  observeEvent(input$howSampled, {
+    req(rv$site)
+    et <- site_effort(); notes <- sampling_notes_for(rv$site)
+    fb <- attr(et, "fixed_bout", exact = TRUE); nb <- attr(et, "n_bouts", exact = TRUE)
+    fl <- attr(et, "floor", exact = TRUE); md <- attr(et, "median_plots", exact = TRUE)
+    num <- function(x) if (is.null(x) || !is.finite(x)) "n/a" else format(x, trim = TRUE, drop0trailing = TRUE)
+    two_bouts <- !is.null(fb) && !is.na(fb) && !is.null(nb) && !is.na(nb) && nb >= 2L
+    tbl <- if (!is.null(et) && nrow(et)) tags$table(class = "effort-tbl",
+      tags$thead(tags$tr(tags$th("Year"),
+        tags$th(if (two_bouts) sprintf("Plots, bout %s", fb) else "Plots"),
+        tags$th("1 m² quadrats"), tags$th("Plots at all grains"), tags$th("In trends"))),
+      tags$tbody(lapply(seq_len(nrow(et)), function(i) {
+        out <- !isTRUE(et$in_trend[i])
+        why <- if (!out) "yes" else if (et$n_plots[i] == 0L && two_bouts) sprintf("no: no bout %s", fb)
+               else sprintf("no: %d %s", et$n_plots[i], if (et$n_plots[i] == 1L) "plot" else "plots")
+        tags$tr(class = if (out) "effort-out" else NULL, title = if (out) et$note[i] else NULL,
+          tags$td(et$year[i]), tags$td(et$n_plots[i]), tags$td(et$n_quadrats[i]),
+          tags$td(et$n_plots_all_grains[i]), tags$td(why))
+      }))) else p(class = "dim", "No 1 m² survey in the bundled record.")
+    # one string per note: htmltools would put a space inside "( ... )" and before ":"
+    esc <- htmltools::htmlEscape
+    note_items <- lapply(seq_len(nrow(notes)), function(i) {
+      src <- if (is.na(notes$source_url[i]) || !nzchar(notes$source_url[i])) esc(notes$source_label[i]) else
+        sprintf('<a href="%s" target="_blank" rel="noopener">%s</a>',
+                esc(notes$source_url[i], attribute = TRUE), esc(notes$source_label[i]))
+      tags$li(HTML(sprintf('<span class="en-when">%s</span>: %s <span class="en-src">(%s)</span>',
+                           esc(sampling_note_when(notes$start[i], notes$end[i])), esc(notes$text[i]), src)))
+    })
+    showModal(modalDialog(
+      title = tagList(bs_icon("calendar3"), sprintf(" How %s was sampled", rv$site)),
+      size = "m", easyClose = TRUE, footer = modalButton("Close"),
+      if (two_bouts) p(class = "effort-intro", annual_bout_line(fb, nb)),
+      p(class = "effort-intro", sprintf(
+        "Every annual chart is a mean per plot. A year with fewer than %s plots (half this site's median of %s a year, and at least 5) is drawn hollow and left out of the trends.",
+        num(fl), num(md))),
+      tbl,
+      div(class = "effort-notes-h", "Dated notes"),
+      tags$ul(class = "effort-notes", note_items)))
   })
   output$invTable <- DT::renderDT({
     req(rv$occ); occ <- rv$cover
@@ -909,16 +1051,20 @@ server <- function(input, output, session) {
     # "<0.1" for present-but-tiny cover (PD-22); a hidden numeric column carries
     # the sort. Family hides under 576 px (Responsive "min-tablet-p") so the plot
     # count that qualifies the cover number stays visible on phones (PD-45).
+    # plots read n/N: plots with the species in their 1 m² quadrats out of the
+    # plots with a 1 m² record in the bout (D6)
     df <- data.frame(Species = wl$scientificName, Family = wl$family,
                      `Mean cover %` = watchlist_cover_label(wl$mean_cover),
-                     `# plots (1 m²)` = wl$n_plots, `_cov_sort` = wl$mean_cover, check.names = FALSE)
-    names(df)[4] <- "# plots (1 m²)"  # the header wrapped as "(1" / "m²)"; a no-break space keeps the unit whole
+                     `# plots (1 m²)` = plots_of_label(wl$n_plots, wl$n_supported_plots),
+                     `_cov_sort` = wl$mean_cover, `_plot_sort` = wl$n_plots, check.names = FALSE)
+    names(df)[4] <- "Plots (1 m²)"  # the header wrapped as "(1" / "m²)"; a no-break space keeps the unit whole
     DT::datatable(df, rownames = FALSE, extensions = "Responsive",
       options = list(pageLength = 8, dom = "tp", order = list(list(4, "desc")), responsive = TRUE,
         columnDefs = list(
           list(className = "min-tablet-p", targets = 1),
           list(orderData = 4, targets = 2),
-          list(visible = FALSE, targets = 4))))
+          list(orderData = 5, targets = 3),   # "n/N" sorts by the plot count
+          list(visible = FALSE, targets = c(4, 5)))))
   })
   output$watchlistCsv <- downloadHandler(
     filename = function() sprintf("NEON-PlantDiversity_%s_invasive-watchlist_%s.csv",
@@ -929,6 +1075,7 @@ server <- function(input, output, session) {
              else data.frame(scientificName = wl$scientificName, family = wl$family,
                              mean_cover_pct = signif(wl$mean_cover, 3), n_plots = wl$n_plots,
                              n_supported_plots = wl$n_supported_plots,
+                             pct_of_plots = round(100 * wl$n_plots / wl$n_supported_plots, 1),
                              cover_event = ev_label("cover"),
                              stringsAsFactors = FALSE)
       utils::write.csv(out, file, row.names = FALSE, na = "")
@@ -1007,10 +1154,15 @@ server <- function(input, output, session) {
     content = function(file) {
       sp <- rv_foothold(); fh <- xscale_occ()
       row <- if (!is.null(fh)) fh[fh$scientificName == sp, , drop = FALSE] else NULL
+      # the effort behind both counts: every plot of the grain event
+      n_surveyed <- if (has_grain()) dplyr::n_distinct(rv$snap$plotID) else NA_integer_
       out <- if (is.null(row) || !nrow(row)) data.frame(note = "No foothold data for this species.")
              else data.frame(
                scientificName = row$scientificName, family = row$family, nativity = "Introduced",
                plots_at_1m2 = row$plots_1m, plots_in_400m2 = row$plots_400,
+               plots_surveyed = n_surveyed,
+               pct_plots_at_1m2 = round(100 * row$plots_1m / n_surveyed, 1),
+               pct_plots_in_400m2 = round(100 * row$plots_400 / n_surveyed, 1),
                broad_minus_1m_detection_gap = row$plots_400 - row$plots_1m,
                mean_cover_pct_1m2 = row$mean_cover_1m,
                plots_at_1m2_list = row$plotlist_1m, plots_in_400m2_list = row$plotlist_400,
@@ -1030,7 +1182,9 @@ server <- function(input, output, session) {
     updateSelectInput(session, "envLayer", choices = ch, selected = sel)
   })
 
-  env_series <- reactive({ req(rv$occ); plant_metric_series(rv$occ, input$envMetric %||% "pct_introduced", ground = rv$ground) })
+  # the trend-panel years only (fixed bout, effort floor); thin years ride in
+  # attr "thin_years" for the chart and never enter the scan
+  env_series <- reactive({ req(rv$occ); plant_metric_series(rv$occ, input$envMetric %||% "pct_introduced", ground = rv$ground, pm = annual_pm()) })
   env_rank   <- reactive({ ms <- env_series(); e <- cur_env(); if (is.null(ms) || is.null(e)) NULL else plant_env_all(ms, e) })
   env_perm   <- reactive({
     ms <- env_series(); e <- cur_env(); if (is.null(ms) || is.null(e)) return(NULL)
@@ -1045,6 +1199,8 @@ server <- function(input, output, session) {
   # enough matching years with no variation in them (% introduced at OSBS).
   env_no_scan_reason <- reactive({
     ms <- env_series(); lay <- input$envLayer %||% "best"
+    if (!is.null(ms) && !is.null(attr(ms, "unavailable", exact = TRUE)))
+      return(list(long = attr(ms, "unavailable", exact = TRUE), short = "Annual trend unavailable: too few plots"))
     if (is.null(ms) || nrow(ms) < MIN_ENV_YEARS)
       return(list(long = NULL, short = "Too few survey years to compare"))
     v <- ms$value[is.finite(ms$value)]
@@ -1095,6 +1251,8 @@ server <- function(input, output, session) {
             year         = j$year,
             plant_metric = env_metric_lab(),
             metric_value = round(j$value.x, env_metric_dig()),
+            plots_in_panel = j$n_plots,
+            quadrats_1m2 = j$n_sampling_units,
             driver       = pk$layer,
             driver_label = pk$label,
             driver_value = round(j$value.y, 2),
@@ -1139,9 +1297,9 @@ server <- function(input, output, session) {
   output$envSourceNote <- renderUI({
     if (is.null(cur_env())) return(NULL)
     rich_note <- if (identical(input$envMetric %||% "pct_introduced", "richness"))
-      " Within the recurrent panel (mean 1 m² richness is the annual response since 10 and 100 m² subplots are surveyed every other year), each year averages the same plots." else ""
+      " Richness is per 1 m² quadrat, the grain NEON surveys every year; the 10 and 100 m² subplots are surveyed every other year." else ""
     div(class = "env-source env-real", bs_icon("patch-check-fill"),
-        tags$span(HTML(sprintf(" Bundled from co-located NEON records at <b>%s</b>: only complete annual precipitation, temperature, and phenology windows are eligible for this descriptive view. Dotted lines mark NEON design changes; the plant line is broken at 2019.%s",
+        tags$span(HTML(sprintf(" Bundled from co-located NEON records at <b>%s</b>: only complete annual precipitation, temperature, and phenology windows are eligible for this descriptive view. Each plant value averages the same plots every year; years with too few plots surveyed stay out of the scan.%s",
                                rv$site %||% "this site", rich_note))))
   })
 
@@ -1149,6 +1307,9 @@ server <- function(input, output, session) {
     e <- cur_env(); ms <- env_series()
     if (is.null(e)) return(div(class = "chart-insight ci-muted", bs_icon("cloud-slash"),
       div(class = "ci-text", "No co-located environmental data is bundled for this site yet.")))
+    if (!is.null(ms) && !is.null(attr(ms, "unavailable", exact = TRUE)))
+      return(div(class = "chart-insight ci-muted", bs_icon("hourglass-split"),
+        div(class = "ci-text", attr(ms, "unavailable", exact = TRUE))))
     if (is.null(ms) || nrow(ms) < MIN_ENV_YEARS)
       return(div(class = "chart-insight ci-muted", bs_icon("hourglass-split"),
         div(class = "ci-text", HTML(sprintf("Only <b>%d</b> registered survey year%s here, too few even for the screened association view (need %d+). The raw series remain context only.",
@@ -1252,9 +1413,15 @@ server <- function(input, output, session) {
           showarrow = FALSE, font = list(color = if (is_dark()) "#9fb0c4" else "#8a97a8", size = 10)))))
   })
 
+  # y-axis titles carry the unit of each plant signal (a mean per plot)
+  ENV_AXIS <- c(pct_introduced = "% of 1 m² cover introduced",
+                richness = "Species per 1 m² quadrat",
+                total_cover = "Summed 1 m² cover (relative index)")
   output$envTrend <- renderPlotly({
     e <- cur_env(); ms <- env_series(); pm <- env_perm()
     if (is.null(e) || is.null(ms)) return(note_plot("No environmental data for this site", "\U0001F326"))
+    if (!is.null(attr(ms, "unavailable", exact = TRUE)))
+      return(note_plot(attr(ms, "unavailable", exact = TRUE), "\U0001F326"))
     # a series picked in the menu is drawn even when the scan has nothing to report
     sel <- input$envLayer %||% "best"
     lay <- if (!identical(sel, "best") && !is.null(ENV_LAYERS[[sel]])) sel
@@ -1262,20 +1429,37 @@ server <- function(input, output, session) {
     if (is.na(lay) || is.null(ENV_LAYERS[[lay]])) return(note_plot("Pick a context series above to see its raw history", "\U0001F326"))
     meta <- ENV_LAYERS[[lay]]; ea <- env_annual(e, lay)
     metricLab <- env_metric_lab(); mdig <- env_metric_dig()
+    thin <- attr(ms, "thin_years", exact = TRUE)
+    if (!is.null(thin)) thin <- thin[is.finite(thin$value), , drop = FALSE]
+    fmt_v <- function(v) formatC(v, format = "f", digits = mdig)
+    hover_tr <- sprintf("%s %d: %s<br>mean of %d plots · %d 1 m² quadrats",
+      metricLab, ms$year, fmt_v(ms$value), ms$n_plots, ms$n_sampling_units)
+    hover_th <- if (!is.null(thin) && nrow(thin)) sprintf("%s %d: %s (%d %s)<br>%s%s",
+      metricLab, thin$year, fmt_v(thin$value), thin$n_plots, ifelse(thin$n_plots == 1, "plot", "plots"),
+      htmltools::htmlEscape(ifelse(is.na(thin$note), "", thin$note)), year_notes_hover(thin$year)) else character()
     p <- plot_ly()
     if (!is.null(ea) && nrow(ea)) p <- p %>% add_trace(data = ea, x = ~year, y = ~value, yaxis = "y2",
       type = "scatter", mode = "lines+markers", name = meta$label,
       line = list(color = meta$color, width = 2, shape = "spline"), marker = list(color = meta$color, size = 7),
       hovertemplate = paste0(meta$label, " %{x}: %{y:.", (meta$dig %||% 0), "f} ", meta$unit, "<extra></extra>"))
-    p <- add_split_trace(p, ms, "value", metricLab, DDL$green2, mcolor = DDL$green,
-      hovertemplate = paste0(metricLab, " %{x}: %{y:.", mdig, "f}<extra></extra>"))
-    db <- design_breaks_layout(c(ms$year, if (!is.null(ea) && nrow(ea)) ea$year))
+    p <- add_trend_traces(p, ms, thin, "value", metricLab, DDL$green2, hover_tr, hover_th)
+    db <- sampling_layout(c(ms$year, if (!is.null(thin)) thin$year, if (!is.null(ea) && nrow(ea)) ea$year),
+                          "envTrend", side_px = 140)
     p %>% plotly_theme() %>% plotly::layout(
-      shapes = db$shapes, annotations = db$annotations,
-      xaxis = list(title = "", dtick = 1),
-      yaxis = list(title = metricLab, rangemode = "tozero"),
+      shapes = db$shapes, annotations = db$annotations, margin = list(t = db$top),
+      xaxis = c(list(title = "", dtick = 1), db$xaxis),
+      yaxis = list(title = unname(ENV_AXIS[input$envMetric %||% "pct_introduced"]) %||% metricLab, rangemode = "tozero"),
       yaxis2 = list(title = sprintf("%s (%s)", meta$label, meta$unit), overlaying = "y", side = "right",
                     showgrid = FALSE, rangemode = "tozero", color = meta$color))
+  })
+  output$envTrendCap <- renderUI({
+    ms <- env_series(); req(!is.null(ms))
+    if (!is.null(attr(ms, "unavailable", exact = TRUE)))
+      return(effort_caption(attr(ms, "unavailable", exact = TRUE)))
+    thin <- attr(ms, "thin_years", exact = TRUE)
+    effort_caption(sprintf("The plant line is a mean per plot over the same %d plots%s%s.",
+      length(attr(ms, "panel_plotIDs", exact = TRUE)), bout_clause(ms),
+      if (!is.null(thin) && nrow(thin)) "; hollow points are years with too few plots surveyed, left out of the scan" else ""))
   })
 
   # ---- DIVERSITY LAB (the flagship pin-card scatter) ---------------------
@@ -1507,7 +1691,7 @@ server <- function(input, output, session) {
     content = function(file) { occ <- rv$occ; req(occ)
       e <- load_expected(rv$site)
       build_diversity_report(file, occ, rv$ground, label = rv$label %||% (rv$site %||% "Site"), expected = e,
-                             release = rv$neon_release, doi = PLANT_RELEASE_DOI) },
+                             release = rv$neon_release, doi = PLANT_RELEASE_DOI, site = rv$site) },
     contentType = "application/pdf")
 
   output$allDataZip <- downloadHandler(
@@ -1576,7 +1760,7 @@ server <- function(input, output, session) {
         dpid = "DP1.10058.001", exportedAt = exported_at,
         bundleFile = file.path("data", "sites", basename(bundle_file)),
         bundleMd5 = if (file.exists(bundle_file)) unname(tools::md5sum(bundle_file)) else NA_character_,
-        snapshotContract = "plant-snapshot-v2: grain figures from the latest full-grain site event (year, bout); cover figures from the latest complete 1 m² site bout; annual tables use one deterministic bout per plot-year",
+        snapshotContract = "plant-snapshot-v2: grain figures from the latest full-grain site event (year, bout); cover figures from the latest complete 1 m² site bout; annual tables use one fixed bout per site and leave out years below the effort floor",
         estimatorContract = "plant-diversity-v3",
         sourceLicense = "NEON DP1.10058.001 CC BY 4.0",
         stringsAsFactors = FALSE)
@@ -1630,10 +1814,12 @@ server <- function(input, output, session) {
         if (file.exists(raw_source_inventory))
           " plant_raw_source_SHA256SUMS.txt - durable per-file raw-source checksum inventory bound by sourceDigest."
         else NULL,
+        " sampling_effort.csv   - plots and 1 m^2 quadrats surveyed each year in the site's fixed bout, plots at all grains, and whether the year is in the annual trends.",
+        " sampling_notes.csv    - this site's dated sampling notes (design changes, gaps, plot reductions) with their NEON source.",
         " data_dictionary.csv   - column definitions, types, units, NA semantics, and estimands for every shipped frame.",
         "", "NOTES",
         " * Current-state richness uses the site's latest full-grain (1/10/100 m^2) survey event; cover uses its latest complete 1 m^2 bout. Both are named above; occurrences_all.csv retains all records.",
-        " * Annual estimates select one deterministic bout per plot-year and report sampling support.",
+        " * Annual estimates use one fixed bout per site (the bout with the most plot-years), leave out years with fewer plots than max(5, half the site's median), and report their plots and quadrats.",
         " * percentCover is plant ocular cover at 1 m^2 (NA at presence-only 10/100 m^2 scales); groundCoverPct is abiotic ground cover;",
         "   layers overlap, so site-summed cover is a relative index, not a share of ground.",
         " * nativity is NEON's nativeStatusCode collapsed to native/introduced/unknown; contradictory statuses route to review.",
@@ -1650,6 +1836,10 @@ server <- function(input, output, session) {
       if (!is.null(gr) && nrow(gr)) utils::write.csv(gr, file.path(tmp, "ground_cover_all.csv"), row.names = FALSE, na = "")
       if (!is.null(env) && nrow(env)) utils::write.csv(env, file.path(tmp, "environment_context.csv"), row.names = FALSE, na = "")
       utils::write.csv(prov, file.path(tmp, "provenance.csv"), row.names = FALSE, na = "")
+      notes_csv <- sampling_notes_csv(site)
+      effort_csv <- sampling_effort_csv()
+      utils::write.csv(notes_csv, file.path(tmp, "sampling_notes.csv"), row.names = FALSE, na = "")
+      utils::write.csv(effort_csv, file.path(tmp, "sampling_effort.csv"), row.names = FALSE, na = "")
       qc_all <- qc_flags_table(occ, PLANT_AUTHORITY, site = site)
       utils::write.csv(qc_all, file.path(tmp, "qc_flags.csv"), row.names = FALSE, na = "")
       e <- load_expected(site)
@@ -1680,6 +1870,8 @@ server <- function(input, output, session) {
       if (!is.null(gr) && nrow(gr)) frames[["ground_cover_all.csv"]] <- gr
       if (!is.null(env) && nrow(env)) frames[["environment_context.csv"]] <- env
       frames[["provenance.csv"]] <- prov
+      frames[["sampling_effort.csv"]] <- effort_csv
+      frames[["sampling_notes.csv"]] <- notes_csv
       frames[["qc_flags.csv"]] <- qc_all
       if (!is.null(ev_tbl)) frames[["expected_vs_observed.csv"]] <- ev_tbl
       if (!is.null(ref_prov)) frames[["reference_provenance.csv"]] <- ref_prov
@@ -1725,9 +1917,12 @@ server <- function(input, output, session) {
            intro_n = if (g_ok) dplyr::n_distinct(sp$scientificName[sp$nativity == "Introduced"]) else "n/a",
            chao = if (!is.null(ch)) sprintf("%.0f%s", ch$chao2, if (ch$unstable) "*" else "") else NULL,
            chao_sobs = if (!is.null(ch)) ch$S_obs else NA_integer_,
+           chao_m = if (!is.null(ch)) ch$m else NA_integer_,
            f_lab = ev_label("grain", events), q_lab = ev_label("cover", events)) }
     a <- metrics(rv$snap, rv$cover, rv$events); b <- metrics(ss2$grain, ss2$cover, ss2$events)
-    chao_cell <- function(m) if (is.null(m$chao)) "n/a" else sprintf("%s (from %d seen at 1 m²)", m$chao, m$chao_sobs)
+    # D5: the estimate names its sample, "{chao2} from {S_obs} seen in {m} 1 m² quadrats"
+    chao_cell <- function(m) if (is.null(m$chao)) "n/a" else
+      sprintf("%s from %d seen in %d 1 m² quadrats", m$chao, m$chao_sobs, as.integer(m$chao_m))
     pc <- function(v) if (!is.null(v) && is.finite(v)) paste0(v, "%") else "n/a"
     row <- function(l, va, vb) tags$tr(tags$td(class = "cmp-l", l), tags$td(va), tags$td(vb))
     # Raw site richness remains visible but explicitly non-standardized. Mean
@@ -2065,6 +2260,8 @@ server <- function(input, output, session) {
   }, ignoreInit = TRUE)
   # ZIP of named frames plus a data_dictionary.csv derived from exactly those frames
   zip_with_codebook <- function(file, frames) {
+    # every ZIP carries the site's dated sampling notes (R/sampling_notes.R)
+    frames[["sampling_notes.csv"]] <- sampling_notes_csv(rv$site %||% "")
     tmp <- tempfile("pdezip"); dir.create(tmp)
     for (nm in names(frames)) utils::write.csv(frames[[nm]], file.path(tmp, nm), row.names = FALSE, na = "")
     cb <- plant_codebook(frames)
@@ -2108,7 +2305,9 @@ server <- function(input, output, session) {
       tmp <- tempfile("evozip"); dir.create(tmp)
       csv_name <- sprintf("%s.csv", tag)
       utils::write.csv(df, file.path(tmp, csv_name), row.names = FALSE, na = "")
-      cb <- plant_codebook(stats::setNames(list(df), csv_name))
+      notes_csv <- sampling_notes_csv(rv$site %||% "")
+      utils::write.csv(notes_csv, file.path(tmp, "sampling_notes.csv"), row.names = FALSE, na = "")
+      cb <- plant_codebook(stats::setNames(list(df, notes_csv), c(csv_name, "sampling_notes.csv")))
       utils::write.csv(cb %||% data.frame(), file.path(tmp, "data_dictionary.csv"), row.names = FALSE, na = "")
       fs <- list.files(tmp, full.names = TRUE)
       owd <- setwd(tmp); on.exit(setwd(owd), add = TRUE)

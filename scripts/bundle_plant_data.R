@@ -10,6 +10,7 @@ source("R/source_receipt.R")
 source("R/plant_release.R")
 source("R/plant_helpers.R")
 source("scripts/plant_raw_portability.R")
+source("scripts/plant_effort_table.R")
 
 `%||%` <- function(a, b) {
   if (is.null(a) || length(a) == 0L || (length(a) == 1L && is.na(a))) b else a
@@ -270,9 +271,18 @@ build_site <- function(site) {
       !is.finite(site_lat) || !is.finite(site_lng) ||
       abs(site_lat) > 90 || abs(site_lng) > 180)
     stop(sprintf("%s lacks a valid finite site coordinate", site), call. = FALSE)
+  # D8 (2026-12): the per-visit effort table, from every raw row that names a
+  # plot, a subplot and a date, keeping samplingImpractical and the end month.
+  effort <- plant_effort_table(d1, d2, site, parsed_source_start, source_cutoff, neon_release)
+  excluded <- attr(effort, "excluded_rows", exact = TRUE) %||% 0L
+  if (excluded > 0L)
+    cat(sprintf("::warning title=Plant effort table::%s: %d raw row(s) failed the boundary checks and are not in the effort table\n",
+                site, as.integer(excluded)))
+  attr(effort, "excluded_rows") <- NULL
   list(
     occ = occurrence,
     ground = ground,
+    effort = effort,
     meta = list(
       site = site,
       lat = site_lat,
@@ -306,22 +316,10 @@ for (site in expected_sites) {
     stop(sprintf("Could not atomically publish staged bundle %s", destination), call. = FALSE)
 
   # plant-snapshot-v2: richness / n_plots / dominant family from the grain
-  # event F, introduced-cover share from the cover event Q.
-  ss <- site_snapshot(bundle$occ, ground = bundle$ground)
-  snapshot <- ss$grain
-  species <- species_level_only(snapshot)
-  families <- sort(table(species$family[!is.na(species$family)]), decreasing = TRUE)
-  top_family <- if (length(families)) names(families)[1L] else NA_character_
-  index_rows[[site]] <- data.frame(
-    site = site,
-    richness = length(unique(species$scientificName)),
-    n_plots = length(unique(snapshot$plotID)),
-    pct_introduced = site_invasion(ss$cover),
-    dominant_family = top_family,
-    lat = bundle$meta$lat,
-    lng = bundle$meta$lng,
-    stringsAsFactors = FALSE
-  )
+  # event F, introduced-cover share from the cover event Q; mean species per
+  # 400 m^2 plot and the grain year for the site cards (site_index_row(), shared
+  # with scripts/build_site_index.R).
+  index_rows[[site]] <- site_index_row(site, bundle)
 }
 
 site_index <- dplyr::bind_rows(index_rows)

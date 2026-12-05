@@ -109,11 +109,27 @@ env_annual <- function(env, layer) {
   agg[order(agg$year), c("year", "value")]
 }
 
-# annual plant-metric series: one value per survey year for the chosen metric
-plant_metric_series <- function(occ, metric = "richness", ground = NULL) {
-  out <- balanced_plant_metric_series(occ, metric, ground = ground)
-  if (is.null(out) || nrow(out) < 2) return(NULL)
-  out$value <- round(out$value, if (metric == "richness") 2 else 1)
+# annual plant-metric series: one value per survey year for the chosen metric.
+# Only years in the trend panel enter the scan (balanced_plant_metric_series():
+# fixed bout, effort floor, recurrent plots).  Years below the floor ride along
+# in attr "thin_years" so a chart can draw them hollow; they never enter a
+# correlation.  When the panel is under 5 plots the result has no rows and attr
+# "unavailable" carries the message.
+plant_metric_series <- function(occ, metric = "richness", ground = NULL, pm = NULL) {
+  full <- balanced_plant_metric_series(occ, metric, ground = ground, pm = pm)
+  if (is.null(full)) return(NULL)
+  dig <- if (metric == "richness") 2 else 1
+  full$value <- round(full$value, dig)
+  out <- full[full$in_panel %in% TRUE, , drop = FALSE]
+  thin <- full[!(full$in_panel %in% TRUE), , drop = FALSE]
+  unavailable <- attr(full, "unavailable", exact = TRUE)
+  if (is.null(unavailable) && nrow(out) < 2) return(NULL)
+  rownames(out) <- NULL; rownames(thin) <- NULL
+  attr(out, "thin_years") <- thin
+  attr(out, "unavailable") <- unavailable
+  attr(out, "panel_plotIDs") <- attr(full, "panel_plotIDs", exact = TRUE)
+  attr(out, "fixed_bout") <- attr(full, "fixed_bout", exact = TRUE)
+  attr(out, "n_bouts") <- attr(full, "n_bouts", exact = TRUE)
   out
 }
 

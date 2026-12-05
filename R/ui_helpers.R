@@ -197,3 +197,70 @@ neon_notices_html <- function(notices, class = "neon-notices", heading = "NEON n
     htmltools::tags$span(class = "neon-notices-h", heading),
     htmltools::tags$ul(items))
 }
+
+# ---- sampling effort (2026-12) -----------------------------------------------
+# Site cards, map popup and About: the headline is mean species per 400 m² plot,
+# because a site total grows with the number of plots NEON surveyed (STEI: 230
+# species from 10 plots in 2023 against 311 from 30 in 2021).  NULL when the
+# index predates the column, so the caller falls back to the total.
+site_plot_richness_label <- function(mean_richness) {
+  v <- suppressWarnings(as.numeric(.ui_scalar(mean_richness)))
+  if (is.na(v) || !is.finite(v)) return(NULL)
+  sprintf("%.1f species per 400 m² plot", v)
+}
+
+# The total that follows it: "203 species in 33 plots (2023)".
+site_total_label <- function(richness, n_plots, year) {
+  s <- suppressWarnings(as.numeric(.ui_scalar(richness)))
+  n <- suppressWarnings(as.numeric(.ui_scalar(n_plots)))
+  y <- suppressWarnings(as.numeric(.ui_scalar(year)))
+  if (is.na(s)) return("species count n/a")
+  out <- sprintf("%s species", format(s, big.mark = ",", trim = TRUE, scientific = FALSE))
+  if (!is.na(n)) out <- sprintf("%s in %s %s", out, format(n, trim = TRUE, scientific = FALSE),
+                                if (n == 1) "plot" else "plots")
+  if (!is.na(y)) out <- sprintf("%s (%s)", out, format(y, trim = TRUE, scientific = FALSE))
+  out
+}
+
+# Plots where something was found out of the plots surveyed: "4/33".  Vectorised;
+# the bare count when the denominator is unknown.
+plots_of_label <- function(n, total) {
+  n <- suppressWarnings(as.numeric(n)); total <- suppressWarnings(as.numeric(total))
+  ifelse(is.na(n), "n/a", ifelse(is.na(total), format(n, trim = TRUE),
+                                 sprintf("%s/%s", format(n, trim = TRUE), format(total, trim = TRUE))))
+}
+
+# The completeness line of the map tooltip.  `pct` is the share of the NRCS
+# reference list found in the grain event's `n_plots` plots, `r10` the mean
+# share found in 10 of them (the map colour), `status` the applicability text.
+completeness_tooltip <- function(pct, n_plots, year, r10 = NA_real_, status = NA_character_,
+                                 colour = FALSE) {
+  pct <- suppressWarnings(as.numeric(.ui_scalar(pct)))
+  r10 <- suppressWarnings(as.numeric(.ui_scalar(r10)))
+  status <- as.character(.ui_scalar(status))
+  if (is.na(pct)) return(if (!is.na(status) && grepl("^cropland", status))
+    "no native reference (cropland)" else "no reference list")
+  n <- suppressWarnings(as.numeric(.ui_scalar(n_plots)))
+  y <- suppressWarnings(as.numeric(.ui_scalar(year)))
+  out <- sprintf("<b>%.0f%%</b> of the NRCS reference list found in %s plots%s;<br>fewer plots find fewer species.",
+                 pct, if (is.na(n)) "the" else format(n, trim = TRUE),
+                 if (is.na(y)) "" else sprintf(" (%s)", format(y, trim = TRUE, scientific = FALSE)))
+  if (isTRUE(colour)) out <- paste0(out, if (is.na(r10))
+    "<br>Map colour: n/a, under 10 plots surveyed."
+    else sprintf("<br>Map colour: <b>%.0f%%</b> found in 10 plots.", r10))
+  out
+}
+
+# "How this site was sampled": the link that ends the one muted caption line
+# under every effort-sensitive chart, and that line.  The link fires one
+# priority input (howSampled) that opens the view; an <a href> is keyboard
+# operable without a handler of its own.
+how_sampled_link <- function() {
+  htmltools::tags$a(href = "#", class = "how-sampled-link",
+    onclick = "Shiny.setInputValue('howSampled', Date.now(), {priority: 'event'}); return false;",
+    "How this site was sampled")
+}
+effort_caption <- function(text) {
+  if (.ui_blank(text)) return(NULL)
+  htmltools::tags$p(class = "effort-cap", as.character(.ui_scalar(text)), " ", how_sampled_link())
+}

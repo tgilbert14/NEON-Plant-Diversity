@@ -60,8 +60,13 @@ event_label <- function(event) {
 
 site_metrics <- function(path) {
   bundle <- readRDS(path)
-  if (!is.list(bundle) || !identical(names(bundle), c("occ", "ground", "meta")) ||
-      !is.data.frame(bundle$occ) || !is.data.frame(bundle$ground)) {
+  # From the 2026-12 producer a bundle also carries the per-visit `effort`
+  # table (scripts/plant_effort_table.R); a bundle built before it has none.
+  if (!is.list(bundle) ||
+      !(identical(names(bundle), c("occ", "ground", "meta")) ||
+        identical(names(bundle), c("occ", "ground", "effort", "meta"))) ||
+      !is.data.frame(bundle$occ) || !is.data.frame(bundle$ground) ||
+      (!is.null(bundle$effort) && !is.data.frame(bundle$effort))) {
     stop(sprintf("invalid bundle structure: %s", path), call. = FALSE)
   }
   occ <- as.data.frame(bundle$occ, stringsAsFactors = FALSE)
@@ -174,6 +179,16 @@ if (!identical(as.character(candidate$site), as.character(candidate_index$site))
   stop("independent candidate metrics do not reconcile to data/site_index.rds",
        call. = FALSE)
 }
+# The site-card headline (2026-12): mean species per 400 m2 plot of the grain
+# event and its year, reconstructed above without the app helpers.
+if (all(c("mean_plot_richness", "grain_year") %in% names(candidate_index)) &&
+    (!isTRUE(all.equal(as.numeric(candidate$mean_plot_richness_400m2),
+                       as.numeric(candidate_index$mean_plot_richness),
+                       check.attributes = FALSE, tolerance = 1e-10)) ||
+     !identical(as.integer(candidate$grain_year), as.integer(candidate_index$grain_year)))) {
+  stop("independent mean species per plot or grain year does not reconcile to data/site_index.rds",
+       call. = FALSE)
+}
 
 # The production tree's index may predate plant-snapshot-v2. Compare it to the v2
 # reconstruction of the production bundles for information only; never fail.
@@ -210,6 +225,9 @@ schema_signature <- function(path) {
       paste(class(value), collapse = "/"), character(1)), sep = ":", collapse = "|"),
     paste(names(bundle$ground), vapply(bundle$ground, function(value)
       paste(class(value), collapse = "/"), character(1)), sep = ":", collapse = "|"),
+    if (is.null(bundle$effort)) "no effort table" else
+      paste(names(bundle$effort), vapply(bundle$effort, function(value)
+        paste(class(value), collapse = "/"), character(1)), sep = ":", collapse = "|"),
     sep = " || "
   )
 }

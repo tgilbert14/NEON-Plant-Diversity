@@ -1,6 +1,6 @@
 # Plant Diversity Science Contract
 
-Status: registered estimator contract; source-family review updated for the RELEASE-2026 candidate of 2026-10-26 (refresh run `40364543238`, carried in PR #26). Public production is master `d2b9f56` (app bytes from the PR #23 merge `d39b8d4`, with the 2026-10-21 receipt) until this candidate passes exact-head CI, merge, deployment, and public verification. This document is normative; UI copy, exports, PDF output, tests, and Driver handoff must agree with it.
+Status: registered estimator contract; source-family review updated for the RELEASE-2026 candidate of 2026-10-26 (refresh run `40364543238`, carried in PR #26). Public production is master `d2b9f56` (app bytes from the PR #23 merge `d39b8d4`, with the 2026-10-21 receipt) until this candidate passes exact-head CI, merge, deployment, and public verification. This document is normative; UI copy, exports, PDF output, tests, and Driver handoff must agree with it. The 2026-12 effort contract (branch `effort/2026-12`: fixed bout, effort floor, sampling notes, equal-effort completeness, the Atlas annual feed) is registered below and takes effect when that branch is merged.
 
 ## Observation model
 
@@ -12,8 +12,10 @@ Status: registered estimator contract; source-family review updated for the RELE
   - Cover event: the site's newest year whose best-covered bout holds at least max(3, half the grain event's plots) plots with 1 m² records; scale-1 rows only. Every cover-weighted figure (relative cover, Hill, Chao2, watchlist) uses it.
   - Mixed tables carry presence columns from the grain event and cover columns from the cover event, each labelled. No per-plot latest-year selection remains; a plot outside an event is reported as unsupported, never silently included.
   - Registered local choices: a 1 m² quadrat whose parent 10 m² subplot carries no rows still counts as one surveyed 10 m² unit whose list is its own quadrat (NEON's coarser lists need not repeat nested species; effect at most 0.12 species per site); a row with no bout belongs to an event only when nothing in that year carries a bout; nativity conflicts are resolved within each event; the grain event is the latest full-grain year even when an earlier year had more full-grain plots, and the plot count travels with every figure (ABBY 11, OAES 12, WOOD 8 full-grain plots in their latest full-grain year).
-- Annual unit: one deterministic bout per plot-year, then a plot-level response. The annual richness response is mean 1 m² subplot richness, because the biennial 10/100 m² schedule would otherwise impose a sawtooth; the 2018 half-plot, 2019 subplot-cut and 2026 suspension design breaks (changeLog 16203, 16207, 110012) are drawn on every annual chart and no line is drawn across 2019.
-- Cross-year estimand: mean plot-level response over the recurrent plot panel represented in every included year.
+- Annual unit: one fixed bout per site for the whole record, then a plot-level response. The fixed bout is the bout with the most 1 m² plot-years at the site (tie: the later bout; `annual_fixed_bout()`). Where NEON surveys a site twice in some years, every annual value uses that bout, a plot-year without it is left out, and one line under the chart names the bout. In the committed bundles CPER, GRSM, JORN, STER and WOOD use bout 1 and OAES and SRER bout 2. The annual richness response is mean 1 m² subplot richness, because the biennial 10/100 m² schedule would otherwise impose a sawtooth.
+- Effort floor: a year is thin when its fixed-bout survey covers fewer than max(5, half the site's median plots per year) plots (`annual_plot_effort()`). A thin year is drawn as a hollow point at the mean over every plot surveyed that year, with the note "{year}: {n} plots surveyed, below this site's effort floor; not in the trend panel.", and it stays out of every trend, correlation, ranking and panel.
+- Cross-year estimand: mean plot-level response over the recurrent plot panel, the plots observed in every year that passes the floor. A panel under 5 plots gives no trend; the chart says "Annual trend unavailable: too few plots were surveyed in every year."
+- Design marks (`R/sampling_notes.R`, the one table behind every chart, the *How this site was sampled* view, the PDF and `sampling_notes.csv`): each lasting design change inside a chart's years is a thin dashed line (on the annual 1 m² charts, the 2019 cut from 8 to 6 quadrats per plot, changeLog 16204 and 16207); each gap is a light band (2020 COVID-19 at the sites it emptied or thinned, changeLog 17950; TOOL 2020 to 2021, 68518; YELL 2022, 68519; 2026, 110012). Labels are at most 40 characters and never overprint. No line is drawn across a gap, a thin year or 2019 (`trend_segments()`). The 2018 half-plot change (16203) touched only the 10 and 100 m² grains and is listed in the view, not drawn on the 1 m² charts.
 - Cover interpretation: relative ocular index with potentially overlapping vegetation layers; never a fraction of bare ground.
 - 1 m² sampling units: a plot's units in the cover event are its quadrats that carry any occurrence row (any taxon rank, coarse IDs included) or any ground-cover row in that event. A quadrat that held only bare soil, litter or rock is a sampled unit with zero plant cover. (Before 2026-10-22 only quadrats with a species-level record counted, so JORN used 155 of its 198 sampled quadrats.)
 - Known opportunity limitation: a quadrat with neither a plant record nor a ground-cover record stays unknown, not zero. No function may claim a complete structural-zero correction until an explicit sampled-opportunity table exists.
@@ -35,14 +37,16 @@ After exact promotion, these bytes may support descriptive ecological values und
 |---|---|---|---|
 | Nested species-area | mean species / plot at 1, 10, 100, 400 m² (grain event) | finite plot count per scale; 10 m² = mean over 10 m² subplots of their own rows plus the nested 1 m² quadrat; 100 m² = corner union; 400 m² = plot union | grain-specific community richness |
 | Plot richness | species / 400 m² plot (grain event) | full-grain plot snapshot | composition, not productivity or health |
+| Site card headline | mean species per 400 m² plot (grain event), then "{S} species in {n} plots ({year})" | `mean_plot_richness`, `n_species`, `n_plots`, `grain_year` in `data/site_index.rds` | the per-plot mean compares sites; the total grows with the plots surveyed and is shown with them |
 | Native/introduced cover | mean relative ocular cover / supported plot (cover event) | supported plot and known 1 m² records | within-site composition context |
-| Annual richness series | mean 1 m² subplot richness per plot over recurrent panel | plot, 1 m² unit, selected bout; design breaks drawn | descriptive registered endpoints |
-| Introduced-cover annual series | mean plot share over recurrent panel | plot, 1 m² unit, selected bout | descriptive registered endpoints |
+| Annual richness series | mean 1 m² subplot richness per plot over the recurrent panel of non-thin years | plot, 1 m² unit, the site's fixed bout; thin years hollow and out; design lines and gap bands drawn | descriptive registered endpoints |
+| Introduced-cover annual series | mean plot share over the recurrent panel of non-thin years | plot, 1 m² unit, the site's fixed bout; thin years hollow and out | descriptive registered endpoints |
 | Hill q0/q1/q2 | effective species from 1 m² cover weights | cover event | richness/evenness/dominance profile |
 | Ground cover | mean ocular cover of each abiotic or canopy class over the cover event's sampled 1 m² units (a class absent from a unit counts zero), with the share of units where it was recorded | cover event units | ground context; `overstory` is a canopy layer reported apart from soil, litter, rock, biocrust and standing dead, never as a share of ground |
-| Bias-corrected Chao2 | incidence lower bound (cover event) | 1 m² incidence units, uniques, doubletons; always printed beside its own S_obs at 1 m² | total-richness floor for the 1 m² quadrat species; its gap from the 1 m² S_obs is the estimated unseen component; never compared with the plot-wide species count |
+| Bias-corrected Chao2 | incidence lower bound (cover event) | 1 m² incidence units, uniques, doubletons; always printed as "{Chao2} from {S_obs} seen in {m} 1 m² quadrats" | total-richness floor for the 1 m² quadrat species; its gap from the 1 m² S_obs is the estimated unseen component; never compared with the plot-wide species count |
 | Cross-scale introduced occurrence | plot detections at 1 vs 400 m² | plot lists at both grains | detectability/patchiness review lead |
-| Expected/reference completeness | overlap with single-point NRCS list (presence from the grain event, cover from the cover event) | reference ID, coordinate, list size; unavailable (`NA`, status `cropland: no native reference applies`) where the sampled plots are cultivated crops | reference-list completeness context |
+| Expected/reference completeness | overlap with single-point NRCS list (presence from the grain event, cover from the cover event) | reference ID, coordinate, list size, grain-event plots (`n_plots`); unavailable (`NA`, status `cropland: no native reference applies`) where the sampled plots are cultivated crops | reference-list completeness context |
+| Equal-effort completeness (`pct_detected_r10`) | mean share of the NRCS list found in 10 grain-event plots, over 200 random sets of 10 plots (every set when there are 200 or fewer), seeded by site code (`completeness_r10()`) | 10 or more grain-event plots; `NA` below 10 plots and where the reference does not apply | the national map colour; compares sites at equal effort |
 | Annual environment association | Spearman scan over complete years | recurrent plots, complete months, at least 6 matched years | descriptive short-record co-movement only; any pattern wording requires circular-shift p < 0.10 |
 
 ## Estimator rules
@@ -73,7 +77,19 @@ Three data-quality flags are reported, each a review lead rather than an error v
 
 ### Cross-site comparison
 
-Raw site richness remains visible only with support. Mean richness per 400 m² plot is the common-grain descriptive row. A future coverage-standardized estimator requires an explicit registered implementation and fixtures; Chao2 cannot substitute for it.
+Raw site richness remains visible only with support: a total is always printed with its plots and year. Mean richness per 400 m² plot is the common-grain descriptive row and leads every site card, map popup and *About this site*. Reference completeness is compared across sites only at equal effort (`pct_detected_r10`). Plot counts in search and watchlist tables read found/surveyed (n/N). A future coverage-standardized estimator requires an explicit registered implementation and fixtures; Chao2 cannot substitute for it.
+
+### Sampling notes
+
+`SAMPLING_NOTES` (`R/sampling_notes.R`) holds one row per dated design change, gap, plot cut or method change: `site` (a code or "all"), `start`, `end` (NA for a change that persists), `kind` (design, gap, site, method), `label` (at most 40 characters), `text` (one sentence, at most 30 words), `source_label`, `source_url`. Every row cites NEON's change log for the product or is measured from the committed bundles; a measured 2021 to 2024 plot cut with no change-log entry reads "Fewer plots surveyed (n = {n}); not explained in NEON's change log." `sampling_notes_for(site)` returns a site's rows, oldest first. `scripts/verify_bundle.R` recomputes every stated count from the bundles and fails when one moves; `scripts/test_science_contracts.R` requires a note for every thin 2020 to 2024 year. Every chart and table ZIP carries `sampling_notes.csv`; the all-data ZIP also carries `sampling_effort.csv` (plots and 1 m² quadrats per year in the fixed bout, plots at every grain, and whether the year is in the trends).
+
+### Per-visit effort table (producer)
+
+From the 2026-12 refresh the producer (`scripts/plant_effort_table.R`, called by `scripts/bundle_plant_data.R`) writes `effort` into every site bundle: one row per year, bout, plot and grain with the subplots that carry any raw row, the subplots NEON marked `samplingImpractical` (any value other than "OK"), the distinct impractical values, and the visit's end month. It separates a plot surveyed with no plant from one never scheduled. The app does not read it and works without it; the Atlas feed reads its end month for `survey_month`.
+
+### Atlas annual feed
+
+`scripts/build_annual_signals.R` writes `data/annual_signals.rds` under the suite contract `neon-annual-signals-v1` (`plant_annual_signals_feed()`): a plain data frame with columns `site`, `year`, `signal`, `value`, `unit`, `effort`, `effort_unit`, `thin`, `note`, one row per site, year and signal, no row for an unsampled year. Signals: `plant_richness_m2`, mean species per 1 m² quadrat, averaged within each plot and then over every plot surveyed that year in the site's fixed bout; `plant_intro_pct`, the introduced share of summed 1 m² relative cover as a mean per plot over the same plots and quadrats. `effort` is the 1 m² quadrat-visits behind the value; `thin` follows the effort floor above and its value stays filled; `note` names the fixed bout at a two-bout site and the floor reason on a thin row, "" otherwise. Attributes: `contract`, `product`, `release`, `data_through`, `thin_rule`, `signals` (one sentence per signal) and `survey_month` (named integer by site, the usual end month of the fixed bout, measured from the bundle's effort table; `NA` until the first refresh that writes it). There is no build date in the file: the same bundles give an identical object, and `ci/test.sh` fails when a rebuild is not `identical()` to the committed file. The values are plot-level means over every plot surveyed, not the app's recurrent-panel trend, so the Atlas reads them as context with the thin rows left out of every test.
 
 ### Nativity and reference authority
 
@@ -86,7 +102,7 @@ Raw site richness remains visible only with support. Mean richness per 400 m² p
 
 - Annual precipitation, temperature, flowering, and green-up require 12 complete monthly values.
 - Fruiting intensity and incomplete seasonal windows are excluded.
-- Response years use one bout per plot-year and a recurrent plot panel; the richness response is mean 1 m² subplot richness.
+- Response years use the site's fixed bout and the recurrent plot panel of non-thin years; thin years are drawn hollow and never enter a correlation; the richness response is mean 1 m² subplot richness.
 - Circular-shift nulls preserve ordered response structure. At least 6 matched years are required to scan, and any wording other than "no clear pattern" requires p < 0.10.
 - The default response shown is introduced-cover share; richness is offered under its 1 m² label.
 - No fitted line, causal wording, or Driver edge is allowed from this per-site screen.
@@ -98,6 +114,8 @@ For a selected site and snapshot, the following must match exactly:
 - app headline values, each carrying its event label;
 - report PDF values, carrying the same two labels;
 - `analysis_snapshot.csv` (grain event), `cover_snapshot.csv` (cover event) and `plots_snapshot.csv`;
+- the annual charts, `sampling_effort.csv` and the PDF's annual figures (fixed bout, floor, panel);
+- `data/annual_signals.rds` against a rebuild from the committed bundles (`identical()`);
 - science fixture outputs;
 - reference and provenance receipts, including the matching query-snapshot fields and durable raw-source inventory digest.
 
@@ -105,6 +123,6 @@ Any mismatch blocks release.
 
 ## Driver disposition
 
-Current status: **CONTEXT / HOLD DRIVER INGESTION / NO DRIVER BYTE CHANGE.** The candidate closes the plant source-receipt gate, but current Driver ingestion and inferential promotion remain held on explicit sampled opportunity, a measured eligible join, an independent adapter, and old/new parity.
+Current status: **CONTEXT / HOLD DRIVER INGESTION / NO DRIVER BYTE CHANGE.** The candidate closes the plant source-receipt gate, but current Driver ingestion and inferential promotion remain held on explicit sampled opportunity, a measured eligible join, an independent adapter, and old/new parity. The Atlas annual feed (`data/annual_signals.rds`) is published as context under `neon-annual-signals-v1`; it does not lift this hold.
 
 Eligible after exact promotion as descriptive query-snapshot context: common-grain plot richness, introduced-cover composition, cross-scale occurrence, reference completeness, support, and uncertainty. Excluded: productivity vote, per-site climate–richness edges, management priority, and phenology signals owned by the Phenology app.

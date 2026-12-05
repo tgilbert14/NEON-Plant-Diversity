@@ -6,7 +6,7 @@
 # ===========================================================================
 
 build_diversity_report <- function(file, occ, ground = NULL, label = "site", expected = NULL,
-                                   release = NULL, doi = NULL) {
+                                   release = NULL, doi = NULL, site = NULL) {
   if (is.null(release) && exists("PLANT_SOURCE_STATUS")) release <- PLANT_SOURCE_STATUS$neon_release
   release <- if (is.null(release) || !length(release) || is.na(release[1]) || !nzchar(release[1])) NA_character_ else as.character(release[1])
   if (is.null(doi) && !is.na(release) && exists("plant_release_doi", mode = "function")) doi <- plant_release_doi(release)
@@ -61,8 +61,11 @@ build_diversity_report <- function(file, occ, ground = NULL, label = "site", exp
   n_plots <- if (has_rows(grain_tbl)) dplyr::n_distinct(grain_tbl$plotID) else NA
   chip(3,  if (is.finite(n_sp)) format(n_sp, big.mark = ",") else "n/a", "SPECIES (FULL-GRAIN SURVEY)")
   chip(27, if (!is.null(intro) && is.finite(intro)) paste0(intro, "%") else "n/a", "INTRODUCED COVER")
-  chip(51, if (!is.null(cv) && is.finite(cv$chao2)) paste0(cv$chao2) else "n/a",
-       if (!is.null(cv)) sprintf("CHAO2 (1 m², %d SEEN)", cv$S_obs) else "CHAO2 (1 m²)")
+  chip(51, if (!is.null(cv) && is.finite(cv$chao2)) paste0(cv$chao2) else "n/a", "CHAO2 LOWER BOUND (1 m²)")
+  # D5: the estimate names its sample, "{chao2} from {S_obs} seen in {m} 1 m² quadrats"
+  if (!is.null(cv) && is.finite(cv$chao2))
+    graphics::text(62, 79.8, sprintf("from %d seen in %d 1 m² quadrats", cv$S_obs, as.integer(cv$m)),
+                   col = P$muted, cex = 0.52)
   chip(75, if (is.finite(n_plots)) format(n_plots, big.mark = ",") else "n/a", "PLOTS SAMPLED")
 
   # ---- composition: top species by mean cover ----------------------------
@@ -88,7 +91,7 @@ build_diversity_report <- function(file, occ, ground = NULL, label = "site", exp
   # ---- species-area curve (nested quadrats) ------------------------------
   graphics::text(3, 52, "Species–area curve (nested quadrats, 1 → 400 m², full-grain survey)", col = P$pine2, cex = 1.0, font = 2, adj = 0)
   if (!is.null(sa) && nrow(sa)) {
-    x0 <- 10; x1 <- 92; ybot <- 32; ytop <- 49
+    x0 <- 10; x1 <- 92; ybot <- 34; ytop <- 49
     ax <- log10(sa$area_m2); axr <- range(ax); mr <- max(sa$richness, na.rm = TRUE)
     px <- function(a) x0 + (x1 - x0) * (log10(a) - axr[1]) / max(1e-9, diff(axr))
     py <- function(r) ybot + (ytop - ybot) * r / max(1, mr)
@@ -101,23 +104,54 @@ build_diversity_report <- function(file, occ, ground = NULL, label = "site", exp
   } else graphics::text(50, 40, if (has_rows(grain_tbl)) "n/a" else "No full-grain survey in the bundled record", col = P$muted)
 
   # ---- completeness (Expected vs Observed), if a reference list exists ----
-  graphics::text(3, 28, "Observed vs a local NRCS ecological-site reference", col = P$pine2, cex = 1.0, font = 2, adj = 0)
+  graphics::text(3, 30, "Observed vs a local NRCS ecological-site reference", col = P$pine2, cex = 1.0, font = 2, adj = 0)
   evo <- if (!is.null(expected)) ok(expected_vs_observed(occ, expected, if (exists("PLANT_AUTHORITY")) PLANT_AUTHORITY else NULL)) else NULL
   if (!is.null(evo)) {
     if (isFALSE(evo$applicability$applies) || !is.finite(evo$overlap_pct))
-      graphics::text(3, 24.5, sprintf("Reference flora detected: n/a  (%s)", evo$applicability$status %||% "no detected-share available"), col = P$ink, cex = 0.72, adj = 0)
+      graphics::text(3, 26.5, sprintf("Reference flora detected: n/a  (%s)", evo$applicability$status %||% "no detected-share available"), col = P$ink, cex = 0.72, adj = 0)
     else
-      graphics::text(3, 24.5, sprintf("Reference flora detected: %.0f%%  (%d of %d species)", evo$overlap_pct, evo$n_overlap, evo$n_ref), col = P$ink, cex = 0.72, adj = 0)
+      graphics::text(3, 26.5, sprintf("Reference flora detected: %.0f%%  (%d of %d species)", evo$overlap_pct, evo$n_overlap, evo$n_ref), col = P$ink, cex = 0.72, adj = 0)
     dom <- if (isFALSE(evo$applicability$applies)) "reference dominants: not scored (no native reference applies)"
       else if (evo$dom_total > 0) sprintf("%d of %d reference dominants observed", evo$dom_obs, evo$dom_total)
       else "dominants not production-ranked for this ecological site"
-    graphics::text(3, 22.4, dom, col = P$ink, cex = 0.72, adj = 0)
-    graphics::text(3, 20.3, sprintf("%d observed but not in the reference list (%d introduced · %d native), the review lane.", nrow(evo$C), evo$n_review_intro, evo$n_review_native), col = P$muted, cex = 0.62, adj = 0)
-    graphics::text(3, 17.6, sprintf("Reference community: %s (%s) · single site-coordinate soil unit.", evo$ecosite_name %||% "n/a", evo$ecoclassid %||% "n/a"), col = P$muted, cex = 0.56, adj = 0)
-  } else graphics::text(3, 23, "No NRCS reference list bundled for this site.", col = P$muted, cex = 0.7, adj = 0)
+    graphics::text(3, 24.4, dom, col = P$ink, cex = 0.72, adj = 0)
+    graphics::text(3, 22.3, sprintf("%d observed but not in the reference list (%d introduced · %d native), the review lane.", nrow(evo$C), evo$n_review_intro, evo$n_review_native), col = P$muted, cex = 0.62, adj = 0)
+    graphics::text(3, 20.2, sprintf("Reference community: %s (%s) · single site-coordinate soil unit.", evo$ecosite_name %||% "n/a", evo$ecoclassid %||% "n/a"), col = P$muted, cex = 0.56, adj = 0)
+  } else graphics::text(3, 25, "No NRCS reference list bundled for this site.", col = P$muted, cex = 0.7, adj = 0)
+
+  # ---- how this site was sampled (SAMPLING_NOTES + the effort table) -----
+  # The plots NEON surveyed each year in the fixed bout, the years below the
+  # effort floor, and the site's dated notes with their NEON source.
+  site <- if (!is.null(site) && length(site) && !is.na(site[1]) && nzchar(site[1])) as.character(site[1]) else
+    ok(site_of_occ(occ)) %||% ""
+  et <- ok(site_effort_table(occ, ground))
+  notes <- ok(sampling_notes_for(site))
+  graphics::text(3, 17.9, "How this site was sampled", col = P$pine2, cex = 0.85, font = 2, adj = 0)
+  if (!is.null(et) && nrow(et)) {
+    fb <- attr(et, "fixed_bout", exact = TRUE); nb <- attr(et, "n_bouts", exact = TRUE)
+    fl <- attr(et, "floor", exact = TRUE)
+    head_txt <- sprintf("Plots surveyed a year, 1 m²%s: ",
+      if (!is.null(fb) && !is.na(fb) && !is.null(nb) && !is.na(nb) && nb >= 2L) sprintf(", bout %s only", fb) else "")
+    cells <- paste0(et$year, " ", et$n_plots, ifelse(et$in_trend, "", "*"), collapse = " · ")
+    tail_txt <- if (any(!et$in_trend)) sprintf(".  * Below this site's floor of %s plots; left out of trends.",
+                                               format(fl, trim = TRUE, drop0trailing = TRUE)) else "."
+    eff_lines <- strwrap(paste0(head_txt, cells, tail_txt), width = 170)
+    for (i in seq_len(min(2L, length(eff_lines))))
+      graphics::text(3, 16.5 - 1.15 * (i - 1), eff_lines[i], col = P$ink, cex = 0.55, adj = 0)
+    y_notes <- 16.5 - 1.15 * min(2L, length(eff_lines))
+  } else y_notes <- 16.5
+  if (!is.null(notes) && nrow(notes)) {
+    txt <- paste(sprintf("%s (%s)", notes$label, notes$source_label), collapse = " · ")
+    note_lines <- strwrap(paste0("Notes: ", txt), width = 170)
+    room <- max(0L, as.integer(floor((y_notes - 11.5) / 1.15)) + 1L)
+    if (length(note_lines) > room && room > 1L)
+      note_lines <- c(note_lines[seq_len(room - 1L)], "More notes: How this site was sampled, in the app, and sampling_notes.csv in the data ZIP.")
+    for (i in seq_len(min(room, length(note_lines))))
+      graphics::text(3, y_notes - 1.15 * (i - 1), note_lines[i], col = P$muted, cex = 0.55, adj = 0)
+  }
 
   # ---- honesty footer ----------------------------------------------------
-  graphics::abline(h = 11, col = P$line)
+  graphics::abline(h = 10.9, col = P$line)
   graphics::text(3, 9.6, "Richness and species-area describe the latest full-grain survey (1, 10, 100 m² subplots); cover, Chao2 and the top-species bars describe", col = P$muted, cex = 0.55, adj = 0)
   graphics::text(3, 8.2, "the latest 1 m² bout; both are named above. Chao2 is a bias-corrected lower bound from 1 m² quadrat species only.", col = P$muted, cex = 0.55, adj = 0)
   graphics::text(3, 6.8, "Cover is an ocular estimate and vegetation layers overlap, so site-summed cover is a relative index, not a share of ground.", col = P$muted, cex = 0.55, adj = 0)

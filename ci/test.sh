@@ -67,6 +67,28 @@ Rscript --vanilla -e '
   cat("search index ok: equals a rebuild of the committed bundles\n")
 ' "$scratch"
 
+# The Atlas feed (suite contract neon-annual-signals-v1) must be exactly what the
+# committed bundles build, compared by content, with no build stamp in it.
+PDE_OUTPUT_ROOT="$scratch" Rscript --vanilla scripts/build_annual_signals.R
+Rscript --vanilla -e '
+  committed <- readRDS("data/annual_signals.rds")
+  rebuilt <- readRDS(file.path(commandArgs(TRUE)[1], "data", "annual_signals.rds"))
+  # compared by content: R sums differ in the last digits between Apple silicon
+  # and Linux, so value and effort may differ by up to 1e-6; the rest must match
+  num <- c("value", "effort"); at <- function(x) { z <- attributes(x); z[order(names(z))] }
+  ok <- identical(dim(committed), dim(rebuilt)) && identical(names(committed), names(rebuilt)) &&
+    identical(committed[setdiff(names(committed), num)], rebuilt[setdiff(names(rebuilt), num)]) &&
+    identical(is.na(committed$value), is.na(rebuilt$value)) &&
+    all(abs(committed$value - rebuilt$value) <= 1e-6, na.rm = TRUE) &&
+    all(abs(committed$effort - rebuilt$effort) <= 1e-6) && identical(at(committed), at(rebuilt))
+  if (!isTRUE(ok)) {
+    cat("::error title=Annual signals drift::data/annual_signals.rds is not what the committed bundles build. Fix: run Rscript --vanilla scripts/build_annual_signals.R and commit data/annual_signals.rds\n")
+    print(all.equal(committed, rebuilt))
+    quit(status = 1)
+  }
+  cat("annual signals ok: matches a rebuild of the committed bundles (value and effort within 1e-6)\n")
+' "$scratch"
+
 # The release receipts the live check compares must match the committed files.
 node scripts/write_release_receipts.mjs --check
 
