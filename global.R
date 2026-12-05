@@ -98,6 +98,18 @@ source("R/map_picker.R",    local = FALSE)   # reusable national site-picker map
 source("R/expected_qc.R",   local = FALSE)   # expected-vs-observed plant QC (the EcoPlot recipe)
 source("R/report_pdf.R",    local = FALSE)   # one-page site report PDF (base graphics)
 source("R/ui_helpers.R",    local = FALSE)   # pure markup helpers (hero labels, receipt, tips, chips)
+source("R/climate.R",       local = FALSE)   # suite copy: climate setting, stated driver, one test
+
+# The site's stated climate driver (R/climate.R, the suite copy). CLIM is the
+# Daymet climate bundle; data/driver_priors.csv names the driver for a setting
+# before any test. CLIM_FEED is this app's yearly feed with its thin years marked
+# (scripts/build_annual_signals.R); CLIM_SURVEY_MONTH is the usual month of the
+# bout that feed uses, NA until a refresh writes the per-visit effort table.
+CLIM <- tryCatch(climate_load("data/climate.rds"), error = function(e) NULL)
+CLIM_FEED <- tryCatch(readRDS("data/annual_signals.rds"), error = function(e) NULL)
+CLIM_SURVEY_MONTH <- attr(CLIM_FEED, "survey_month", exact = TRUE)
+# The other season shown one click away, never on the main card.
+CLIM_EXPLORE <- c(precip_gs = 0L)
 
 # USDA PLANTS nativity + NEON synonym authority (built by scripts/build_plant_authority.R).
 # Optional: the nativity-mismatch flag degrades to "needs authority" when absent, but

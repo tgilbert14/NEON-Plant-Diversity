@@ -264,3 +264,51 @@ effort_caption <- function(text) {
   if (.ui_blank(text)) return(NULL)
   htmltools::tags$p(class = "effort-cap", as.character(.ui_scalar(text)), " ", how_sampled_link())
 }
+
+# Where to put each point's text label so labels of close points do not sit on
+# top of each other. x and y are the plotted values; a label is about `w` of the
+# x range wide and `h` of the y range tall. Each point takes the first of top,
+# bottom, right, left whose label box clears every label already placed and
+# every other point; with no clear side it keeps the one with the least overlap.
+label_positions <- function(x, y, w = 0.13, h = 0.09) {
+  n <- length(x); if (!n) return(character(0))
+  nx <- (x - min(x)) / max(diff(range(x)), 1e-9); ny <- (y - min(y)) / max(diff(range(y)), 1e-9)
+  side <- c("top center", "bottom center", "middle right", "middle left")
+  off <- list(c(0, h), c(0, -h), c(w / 2 + 0.03, 0), c(-w / 2 - 0.03, 0))
+  # a label's text is a little shorter than the step that lifts it off its point
+  th <- 0.8 * h
+  hit <- function(cx, cy, bx, by, bw = w, bh = th) abs(cx - bx) < (w + bw) / 2 & abs(cy - by) < (th + bh) / 2
+  out <- character(n); lx <- ly <- rep(NA_real_, n)
+  for (i in order(-ny, nx)) {
+    cost <- vapply(seq_along(side), function(k) {
+      cx <- nx[i] + off[[k]][1]; cy <- ny[i] + off[[k]][2]
+      placed <- which(!is.na(lx))
+      sum(hit(cx, cy, lx[placed], ly[placed])) + sum(hit(cx, cy, nx[-i], ny[-i], 0.03, 0.05)) +
+        (cx < -0.02 || cx > 1.02) + 0.01 * (k - 1)
+    }, numeric(1))
+    k <- which.min(cost); out[i] <- side[k]; lx[i] <- nx[i] + off[[k]][1]; ly[i] <- ny[i] + off[[k]][2]
+  }
+  out
+}
+
+# The fixed bout a site's yearly feed uses, from the feed's own note ("bout 2
+# only ..."); NA at a site NEON surveys once a year.
+clim_feed_bout <- function(notes) {
+  m <- regmatches(notes, regexpr("bout [0-9]+ only", notes))
+  if (!length(m)) return(NA_integer_)
+  as.integer(sub("bout ([0-9]+) only", "\\1", names(sort(table(m), decreasing = TRUE))[1]))
+}
+
+# Should the stated-driver result be held back at this site?  In the monsoon
+# desert NEON surveys plants in spring and again after the summer rains, and the
+# two surveys follow different rain seasons.  The driver table's row is written
+# for the spring survey, so until the feed says which month its bout falls in
+# (survey_month, written from the 2026-12 refresh on) no result is shown.
+# Returns NULL (show the card) or the sentence to show instead.
+clim_hold_reason <- function(setting, bout, survey_month) {
+  if (!identical(setting, "monsoon_desert") || is.na(bout)) return(NULL)
+  if (length(survey_month) == 1L && !is.na(survey_month)) return(NULL)
+  sprintf(paste0("No result is shown here yet. NEON surveys plants at this site twice in some years, and the two ",
+                 "surveys follow different rain seasons. This series is survey bout %d, and the month it falls in ",
+                 "is not in the data until the next refresh."), bout)
+}

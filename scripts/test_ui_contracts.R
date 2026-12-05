@@ -149,4 +149,31 @@ check(all(c("mean_plot_richness", "grain_year", "pct_detected_r10", "completenes
 check(isTRUE(all.equal(site_table$mean_plot_richness[site_table$site == "STEI"], 72.1)),
       "site_table: STEI mean species per plot is not 72.1")
 
+# ---- the site's stated climate driver (R/climate.R) --------------------------
+clim_rich <- function(s) {
+  f <- CLIM_FEED[CLIM_FEED$site == s & CLIM_FEED$signal == "plant_richness_m2" & !CLIM_FEED$thin, c("year", "value")]
+  t <- climate_driver_test(CLIM, s, "plant_richness_m2", f, explore = CLIM_EXPLORE, nperm = 300L)
+  list(test = t, lines = climate_card_lines(t, "Species per quadrat", "plant species", up = "was higher", down = "was lower"),
+       notes = CLIM_FEED$note[CLIM_FEED$site == s])
+}
+konz <- clim_rich("KONZ"); harv <- clim_rich("HARV"); srer <- clim_rich("SRER")
+check(grepl("^Grassland and savanna", konz$lines$setting) && grepl("April to September rain", konz$lines$driver),
+      "KONZ card does not lead with growing-season rain: '%s'", konz$lines$driver)
+check(identical(harv$lines$tier, "none") && grepl("No weather driver is stated", harv$lines$driver),
+      "HARV card should state that no weather driver is named: '%s'", harv$lines$driver)
+all_text <- unlist(lapply(c("KONZ", "HARV", "SRER", "JORN", "MOAB", "WOOD"), function(s) unlist(clim_rich(s)$lines)))
+check(!any(grepl("\\b(drives|causes|explains)\\b", all_text)), "a driver card uses drives, causes or explains")
+# the monsoon desert is held until the feed names the survey month
+check(identical(clim_feed_bout(srer$notes), 2L) && is.na(clim_feed_bout("12 plots.")),
+      "clim_feed_bout does not read the fixed bout from the feed notes")
+held <- clim_hold_reason(climate_setting(CLIM, "SRER")$setting, clim_feed_bout(srer$notes), NA)
+check(is.character(held) && grepl("survey bout 2", held, fixed = TRUE) && !grepl("r = ", held, fixed = TRUE),
+      "SRER plant card is not held while the survey month is unknown")
+check(is.null(clim_hold_reason("monsoon_desert", 2L, 8L)) && is.null(clim_hold_reason("grassland_savanna", 2L, NA)) &&
+        is.null(clim_hold_reason("monsoon_desert", NA_integer_, NA)),
+      "clim_hold_reason holds a card it should show")
+lp <- label_positions(c(248, 258, 24, 455), c(-3.9, -4.2, -4.2, 23.8))
+check(lp[1] != lp[2] && identical(label_positions(10, 3), "top center"),
+      "label_positions puts the years of close points on different sides")
+
 cat("ui-contract fixtures: PASS\n")

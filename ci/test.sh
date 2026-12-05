@@ -47,6 +47,7 @@ Rscript --vanilla scripts/test_science_contracts.R
 Rscript --vanilla scripts/test_build_script_portability.R
 Rscript --vanilla scripts/test_raw_portability.R
 Rscript --vanilla scripts/test_ui_contracts.R
+Rscript --vanilla scripts/test_climate.R
 
 # The committed search index must hold what the committed site bundles build.
 # Compared as R objects, not bytes: summation order changes the last bits of
