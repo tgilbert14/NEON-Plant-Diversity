@@ -184,11 +184,13 @@ site_table <- if (length(BUNDLED)) {
   cbind(m, SITE_INDEX[match(m$site, SITE_INDEX$site), c("richness","n_plots","pct_introduced","dominant_family")])
 } else neon_sites[0, ]
 # The site-card headline (2026-12): mean species per 400 m² plot of the grain
-# event and that event's year.  An index built before these columns existed
-# leaves them NA and the cards fall back to the total.
+# event and that event's year, from data/site_card_index.rds
+# (scripts/build_site_card_index.R).  Without the file the cards fall back to
+# the total.
+SITE_CARD_INDEX <- tryCatch(readRDS("data/site_card_index.rds"), error = function(e) NULL)
 for (col in c("mean_plot_richness", "grain_year"))
-  site_table[[col]] <- if (nrow(site_table) && col %in% names(SITE_INDEX))
-    SITE_INDEX[[col]][match(site_table$site, SITE_INDEX$site)] else rep(NA_real_, nrow(site_table))
+  site_table[[col]] <- if (nrow(site_table) && col %in% names(SITE_CARD_INDEX))
+    SITE_CARD_INDEX[[col]][match(site_table$site, SITE_CARD_INDEX$site)] else rep(NA_real_, nrow(site_table))
 rm(col)
 
 # completeness scalar (% of the NRCS reference flora detected) for the splash

@@ -37,7 +37,7 @@ After exact promotion, these bytes may support descriptive ecological values und
 |---|---|---|---|
 | Nested species-area | mean species / plot at 1, 10, 100, 400 m² (grain event) | finite plot count per scale; 10 m² = mean over 10 m² subplots of their own rows plus the nested 1 m² quadrat; 100 m² = corner union; 400 m² = plot union | grain-specific community richness |
 | Plot richness | species / 400 m² plot (grain event) | full-grain plot snapshot | composition, not productivity or health |
-| Site card headline | mean species per 400 m² plot (grain event), then "{S} species in {n} plots ({year})" | `mean_plot_richness`, `n_species`, `n_plots`, `grain_year` in `data/site_index.rds` | the per-plot mean compares sites; the total grows with the plots surveyed and is shown with them |
+| Site card headline | mean species per 400 m² plot (grain event), then "{S} species in {n} plots ({year})" | `mean_plot_richness` and `grain_year` in `data/site_card_index.rds`; `n_species` and `n_plots` in `data/site_index.rds` | the per-plot mean compares sites; the total grows with the plots surveyed and is shown with them |
 | Native/introduced cover | mean relative ocular cover / supported plot (cover event) | supported plot and known 1 m² records | within-site composition context |
 | Annual richness series | mean 1 m² subplot richness per plot over the recurrent panel of non-thin years | plot, 1 m² unit, the site's fixed bout; thin years hollow and out; design lines and gap bands drawn | descriptive registered endpoints |
 | Introduced-cover annual series | mean plot share over the recurrent panel of non-thin years | plot, 1 m² unit, the site's fixed bout; thin years hollow and out | descriptive registered endpoints |

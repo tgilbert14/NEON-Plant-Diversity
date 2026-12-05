@@ -80,7 +80,8 @@ GROUND_REQUIRED <- c(
 SITE_INDEX_REQUIRED <- c(
   "site", "richness", "n_plots", "pct_introduced", "dominant_family", "lat", "lng"
 )
-# The site-card headline (2026-12): mean species per 400 m2 plot and its year.
+# The site-card headline (2026-12): mean species per 400 m2 plot and its year,
+# in data/site_card_index.rds beside the site index.
 SITE_INDEX_CARD <- c("mean_plot_richness", "grain_year")
 ANNUAL_SIGNAL_COLUMNS <- c(
   "site", "year", "signal", "value", "unit", "effort", "effort_unit", "thin", "note"
@@ -367,16 +368,29 @@ cat(sprintf("environment bundles: %d expected, %d found\n",
 
 # ---- site and search indexes ------------------------------------------------
 site_index <- read_checked("data/site_index.rds")
+site_card <- read_checked("data/site_card_index.rds")
+missing_card <- SITE_INDEX_CARD
+if (!is.null(site_card)) {
+  if (!is.data.frame(site_card) || !identical(sort(as.character(site_card$site)), EXPECTED_SITES) ||
+      anyDuplicated(as.character(site_card$site))) {
+    note("site_card_index must be a data frame with one row for each of the 46 sites")
+  } else {
+    missing_card <- setdiff(SITE_INDEX_CARD, names(site_card))
+    if (length(missing_card))
+      note(sprintf("site_card_index lacks: %s (run scripts/build_site_card_index.R)",
+                   paste(missing_card, collapse = ",")))
+  }
+}
 if (!is.null(site_index)) {
   if (!is.data.frame(site_index) || nrow(site_index) != length(EXPECTED_SITES)) {
     note("site_index must be a 46-row data frame")
   } else {
     missing <- setdiff(SITE_INDEX_REQUIRED, names(site_index))
     if (length(missing)) note(sprintf("site_index lacks: %s", paste(missing, collapse = ",")))
-    missing_card <- setdiff(SITE_INDEX_CARD, names(site_index))
-    if (length(missing_card))
-      note(sprintf("site_index lacks the site-card columns: %s (run scripts/build_site_index.R)",
-                   paste(missing_card, collapse = ",")))
+    extra_card <- intersect(SITE_INDEX_CARD, names(site_index))
+    if (length(extra_card))
+      note(sprintf("site_index carries site-card columns that belong in site_card_index: %s",
+                   paste(extra_card, collapse = ",")))
     if (!identical(sort(as.character(site_index$site)), EXPECTED_SITES))
       note("site_index site set differs from site_metadata")
     if (anyDuplicated(as.character(site_index$site))) note("site_index contains duplicate sites")
@@ -438,10 +452,11 @@ if (!is.null(site_index)) {
               length(unique(as.character(g$scientificName[g$plotID == p]))), integer(1))
             want_mean <- if (length(plots)) mean(per_plot) else NA_real_
             want_year <- if (is.null(ev$grain)) NA_integer_ else as.integer(ev$grain$year)
-            if (!isTRUE(all.equal(as.numeric(row$mean_plot_richness), want_mean, tolerance = 1e-10)) ||
-                !identical(as.integer(row$grain_year), want_year))
-              note(sprintf("site_index mean species per plot or grain year differs from the independent oracle at %s (%s/%s, %s/%s)",
-                           site, row$mean_plot_richness, want_mean, row$grain_year, want_year))
+            card <- site_card[site_card$site == site, , drop = FALSE]
+            if (!isTRUE(all.equal(as.numeric(card$mean_plot_richness), want_mean, tolerance = 1e-10)) ||
+                !identical(as.integer(card$grain_year), want_year))
+              note(sprintf("site_card_index mean species per plot or grain year differs from the independent oracle at %s (%s/%s, %s/%s)",
+                           site, card$mean_plot_richness, want_mean, card$grain_year, want_year))
           }
         }
         families <- sort(table(species$family[!is.na(species$family)]),

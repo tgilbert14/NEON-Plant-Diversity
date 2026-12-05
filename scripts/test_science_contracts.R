@@ -919,12 +919,17 @@ assert(identical(attr(oaes_set, "fixed_bout"), "2") &&
 # event.  STEI: before "230 species" (10 plots, 2023), now 72.1 per plot.
 stei <- readRDS("data/sites/STEI.rds")
 stei_row <- site_index_row("STEI", stei)
+stei_card <- site_card_row("STEI", stei)
 committed_index <- readRDS("data/site_index.rds")
+committed_card <- readRDS("data/site_card_index.rds")
 assert(identical(stei_row$richness, 230L) && identical(stei_row$n_plots, 10L) &&
-       near(stei_row$mean_plot_richness, 72.1) && identical(stei_row$grain_year, 2023L) &&
+       near(stei_card$mean_plot_richness, 72.1) && identical(stei_card$grain_year, 2023L) &&
        isTRUE(all.equal(committed_index[committed_index$site == "STEI", names(stei_row)], stei_row,
-                        check.attributes = FALSE)),
-       "STEI site-index row (mean species per plot, grain year) moved")
+                        check.attributes = FALSE)) &&
+       isTRUE(all.equal(committed_card[committed_card$site == "STEI", names(stei_card)], stei_card,
+                        check.attributes = FALSE)) &&
+       !any(c("mean_plot_richness", "grain_year") %in% names(committed_index)),
+       "STEI site-index or site-card row (mean species per plot, grain year) moved")
 
 # D4: completeness at a common effort of 10 plots.  STEI has exactly 10 plots, so
 # the one 10-plot subset equals the full share; SRER (33 plots) drops from 52%

@@ -1085,13 +1085,9 @@ native_trend <- function(occ, ground = NULL, pm = NULL) {
 }
 
 # ---------------------------------------------------------------------------
-# One data/site_index.rds row from a site bundle.  scripts/bundle_plant_data.R
-# (the producer) and scripts/build_site_index.R (a rebuild from committed
-# bundles) both call it, so they cannot disagree.  richness / n_plots /
-# dominant_family come from the grain event F, pct_introduced from the cover
-# event Q.  mean_plot_richness (species per 400 m^2 plot, unrounded) and
-# grain_year are the site-card headline and its year (D3): the total depends on
-# how many plots NEON surveyed, the per-plot mean much less.
+# One data/site_index.rds row from a site bundle (scripts/bundle_plant_data.R,
+# the producer).  richness / n_plots / dominant_family come from the grain
+# event F, pct_introduced from the cover event Q.
 # ---------------------------------------------------------------------------
 site_index_row <- function(site, bundle) {
   ss <- site_snapshot(bundle$occ, ground = bundle$ground)
@@ -1099,12 +1095,6 @@ site_index_row <- function(site, bundle) {
   species <- species_level_only(snapshot)
   families <- sort(table(species$family[!is.na(species$family)]), decreasing = TRUE)
   top_family <- if (length(families)) names(families)[1L] else NA_character_
-  # every plot of the event counts, a plot with no species-level record as 0
-  # (the independent oracle in scripts/review_refresh_candidate.R does the same)
-  plots <- unique(as.character(snapshot$plotID))
-  per_plot <- vapply(plots, function(p)
-    length(unique(species$scientificName[as.character(species$plotID) == p])), integer(1))
-  gev <- attr(snapshot, "event", exact = TRUE)
   data.frame(
     site = site,
     richness = length(unique(species$scientificName)),
@@ -1113,6 +1103,28 @@ site_index_row <- function(site, bundle) {
     dominant_family = top_family,
     lat = bundle$meta$lat,
     lng = bundle$meta$lng,
+    stringsAsFactors = FALSE
+  )
+}
+
+# ---------------------------------------------------------------------------
+# One data/site_card_index.rds row: the site-card headline and its year (D3).
+# mean_plot_richness is species per 400 m^2 plot of the grain event, unrounded:
+# the site total depends on how many plots NEON surveyed, the per-plot mean
+# much less.  It lives beside site_index.rds, not in it, so the source-family
+# index changes only at a refresh (scripts/build_site_card_index.R).
+# ---------------------------------------------------------------------------
+site_card_row <- function(site, bundle) {
+  snapshot <- site_snapshot(bundle$occ, ground = bundle$ground)$grain
+  species <- species_level_only(snapshot)
+  # every plot of the event counts, a plot with no species-level record as 0
+  # (the independent oracle in scripts/review_refresh_candidate.R does the same)
+  plots <- unique(as.character(snapshot$plotID))
+  per_plot <- vapply(plots, function(p)
+    length(unique(species$scientificName[as.character(species$plotID) == p])), integer(1))
+  gev <- attr(snapshot, "event", exact = TRUE)
+  data.frame(
+    site = site,
     mean_plot_richness = if (length(plots)) mean(per_plot) else NA_real_,
     grain_year = if (is.null(gev)) NA_integer_ else as.integer(gev$year),
     stringsAsFactors = FALSE

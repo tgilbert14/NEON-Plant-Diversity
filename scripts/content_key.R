@@ -10,7 +10,7 @@
 #   * per-site occ, ground and effort tables (columns sorted by name, rows
 #     sorted on every column, row names dropped; a missing effort table is NULL);
 #   * data/site_index.rds values; data/search_index.rds taxa;
-#   * data/expected/completeness_index.rds; data/annual_signals.rds;
+#   * data/expected/completeness_index.rds; data/annual_signals.rds; data/site_card_index.rds;
 #   * data/source/neon-change-log.json changeLogs.
 # Prints, and writes to $PDE_CONTENT_KEY_OUT when set:
 #   content_changed=true|false
@@ -71,6 +71,9 @@ if (!same(read_or_null(file.path(cand, "expected", "completeness_index.rds")),
 if (!same(read_or_null(file.path(cand, "annual_signals.rds")),
           read_or_null(file.path(comm, "annual_signals.rds"))))
   changed <- c(changed, "annual_signals")
+if (!same(read_or_null(file.path(cand, "site_card_index.rds")),
+          read_or_null(file.path(comm, "site_card_index.rds"))))
+  changed <- c(changed, "site_card_index")
 
 change_logs <- function(dir) {
   path <- file.path(dir, "source", "neon-change-log.json")

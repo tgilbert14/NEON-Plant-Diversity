@@ -316,9 +316,8 @@ for (site in expected_sites) {
     stop(sprintf("Could not atomically publish staged bundle %s", destination), call. = FALSE)
 
   # plant-snapshot-v2: richness / n_plots / dominant family from the grain
-  # event F, introduced-cover share from the cover event Q; mean species per
-  # 400 m^2 plot and the grain year for the site cards (site_index_row(), shared
-  # with scripts/build_site_index.R).
+  # event F, introduced-cover share from the cover event Q (site_index_row()).
+  # The site-card headline is built beside it by scripts/build_site_card_index.R.
   index_rows[[site]] <- site_index_row(site, bundle)
 }
 

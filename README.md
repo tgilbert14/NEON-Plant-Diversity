@@ -273,7 +273,8 @@ R/site_metadata.R         site names, states and NEON domains
 R/ui_helpers.R            small markup helpers (labels, receipts, notices, scope chips)
 www/                      suite chrome (styles.css, app.js, pincards.js), plant.css, vendored JS, poster art
 data/sites/               46 per-site bundles, list(occ, ground, meta)
-data/site_index.rds       national picker index (rebuild: scripts/build_site_index.R)
+data/site_index.rds       national picker index (changes only at a refresh)
+data/site_card_index.rds  site-card headline: mean species per plot and its year (scripts/build_site_card_index.R)
 data/annual_signals.rds   annual feed for the Atlas (scripts/build_annual_signals.R, checked against a rebuild by CI)
 data/search_index.rds     network search index (checked against a rebuild by CI)
 data/env/                 46 co-located climate and phenology bundles

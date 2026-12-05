@@ -181,13 +181,18 @@ if (!identical(as.character(candidate$site), as.character(candidate_index$site))
 }
 # The site-card headline (2026-12): mean species per 400 m2 plot of the grain
 # event and its year, reconstructed above without the app helpers.
-if (all(c("mean_plot_richness", "grain_year") %in% names(candidate_index)) &&
-    (!isTRUE(all.equal(as.numeric(candidate$mean_plot_richness_400m2),
-                       as.numeric(candidate_index$mean_plot_richness),
-                       check.attributes = FALSE, tolerance = 1e-10)) ||
-     !identical(as.integer(candidate$grain_year), as.integer(candidate_index$grain_year)))) {
-  stop("independent mean species per plot or grain year does not reconcile to data/site_index.rds",
-       call. = FALSE)
+candidate_card_path <- file.path(candidate_root, "data", "site_card_index.rds")
+if (file.exists(candidate_card_path)) {
+  candidate_card <- readRDS(candidate_card_path)
+  candidate_card <- candidate_card[match(as.character(candidate$site), as.character(candidate_card$site)), , drop = FALSE]
+  if (anyNA(candidate_card$site) ||
+      !isTRUE(all.equal(as.numeric(candidate$mean_plot_richness_400m2),
+                        as.numeric(candidate_card$mean_plot_richness),
+                        check.attributes = FALSE, tolerance = 1e-10)) ||
+      !identical(as.integer(candidate$grain_year), as.integer(candidate_card$grain_year))) {
+    stop("independent mean species per plot or grain year does not reconcile to data/site_card_index.rds",
+         call. = FALSE)
+  }
 }
 
 # The production tree's index may predate plant-snapshot-v2. Compare it to the v2
