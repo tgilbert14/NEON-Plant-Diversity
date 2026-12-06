@@ -157,23 +157,31 @@ The full rules are in the [Science Contract](docs/SCIENCE-CONTRACT.md), with the
 The Diversity tab and the Native vs Invasive tab each open with one card of three lines: the site's
 climate setting with one measured fact, the driver stated for that setting before any test, and what
 this site's yearly record says about it. At Konza: "Grassland and savanna: a year's rain covers 87% of
-evaporative demand. Expected main driver: April to September rain. No clear link in these 8 years."
+evaporative demand. Expected main driver: April to September rain. No clear link yet in these 8 years,
+2016 to 2023: r = +0.08, p = 0.82. A record this short can only show one beyond about r = ±0.71."
 
-- The driver comes from a table (`data/driver_priors.csv`) through the site's setting, which is set by
-  rule from 30-year Daymet normals. Nothing on the card is chosen by its correlation.
+- The driver comes from a table (`data/driver_priors.csv`, version 2026-12-3 of the suite's shared
+  layer `R/climate.R`) through the site's setting, which is set by rule from 30-year Daymet normals.
+  Nothing on the card is chosen by its correlation. Every setting that states no driver says what it
+  waits for ("Waiting for ...").
 - The responses are the yearly feed: species per 1 m² quadrat and the introduced share of cover, on a
   fixed bout and plot panel, with thin years left out.
 - 30 of 46 sites state no weather driver for species per quadrat (perennial understory does not turn
   over year to year) and the card says so.
 - In the monsoon desert (Santa Rita, Jornada) NEON surveys in spring and again after the summer rains,
   and the two surveys follow different rain seasons. Since the December 2026 refresh the feed carries
-  each site's usual survey month, and the month picks the stated season. Santa Rita's yearly survey is
-  usually in August, so its card uses July to September rain: species per quadrat was higher in wetter
-  years, r = +0.78 over 8 years (2016 to 2023), suggestive. Jornada's is usually in April, so its card uses
-  October to March rain: r = +0.74 over 9 years (2015 to 2024), suggestive, and April to September rain is
-  one click away there with no clear link (r = +0.08). The other rain season is not tested at either site,
-  and at Santa Rita no weather driver is stated for introduced plants at a late-summer survey.
-- Under 6 usable years the card gives no correlation. It never says a driver causes a change.
+  each site's usual survey month, and the shared layer picks the season under way at that month, or else
+  the one that ended most recently. Santa Rita's yearly survey is usually in August, so its card uses July
+  to September rain: species per quadrat was higher in wetter years, r = +0.78 over 8 years (2016 to
+  2023), suggestive, with p = 0.019 for that one stated test and 0.036 when both seasonal drivers on the
+  card are counted. The second is October to March rain, which ended before the survey: it is counted in
+  that p but not listed as a result, because it is stated for a spring survey. Jornada's survey is usually
+  in April, so its card uses October to March rain: r = +0.74 over 9 years (2015 to 2024), suggestive, and
+  April to September rain is one click away there with no clear link (r = +0.08); July to September rain
+  comes after the April survey and is not tested. At Santa Rita no weather driver is stated for introduced
+  plants at a late-summer survey.
+- Under 6 usable years the card counts the years so far ("5 of 6 years so far.") and gives no
+  correlation. A link on the card is a correlation over a short record, nothing more.
 
 ## Data
 
