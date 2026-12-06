@@ -36,7 +36,18 @@ function filesUnder(root, predicate = () => true) {
   return output;
 }
 
+// The climate card reads these two shared files side by side (R/climate.R).
+// No refresh script writes them, so a staging root that left either behind
+// would hash a different app from the one promoted: stop instead of writing a
+// receipt without them (.github/workflows/refresh-data.yml stages both).
+const REQUIRED_DATA = ["data/climate.rds", "data/driver_priors.csv"];
+
 function runtimeFiles() {
+  const missing = REQUIRED_DATA.filter((rel) => !existsSync(join(dataRoot, rel)));
+  if (missing.length) {
+    throw new Error(`runtime receipt inventory lacks ${missing.join(" and ")} under ${dataRoot}; ` +
+      "copy them into the staging root before writing the receipt");
+  }
   const files = ["global.R", "ui.R", "server.R", "scripts/write_manifest.R",
     "scripts/verify_bundle.R"].map((name) => join(codeRoot, name));
   files.push(...filesUnder(join(codeRoot, "R"), (path) => path.endsWith(".R")));
@@ -49,7 +60,8 @@ function runtimeFiles() {
     return (path.endsWith(".rds") && (
       !rel.includes("/") || rel.startsWith("sites/") || rel.startsWith("env/") ||
       rel.startsWith("expected/") || rel === "authority/plants_lookup.rds"
-    )) || (rel.startsWith("source/") && (path.endsWith(".txt") || path.endsWith(".json")));
+    )) || (rel.startsWith("source/") && (path.endsWith(".txt") || path.endsWith(".json"))) ||
+      rel === "driver_priors.csv";
   }));
   files.push(...filesUnder(join(dataRoot, "data-sample"), (path) => path.endsWith(".rds")));
   return [...new Set(files.map((path) => resolve(path)))].filter(existsSync).sort();
