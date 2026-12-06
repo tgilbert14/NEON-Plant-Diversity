@@ -160,9 +160,9 @@ clim_rich <- function(s) {
   list(test = t, lines = climate_card_lines(t, "Species per quadrat", "plant species", up = "was higher", down = "was lower"),
        notes = CLIM_FEED$note[CLIM_FEED$site == s])
 }
-check(identical(CLIMATE_PRIORS_VERSION, "2026-12-3") && !is.null(CLIM) &&
-        identical(CLIM$meta$priors_version, "2026-12-3"),
-      "the climate card does not load the 2026-12-3 table from data/driver_priors.csv")
+check(identical(CLIMATE_PRIORS_VERSION, "2026-12-4") && !is.null(CLIM) &&
+        identical(CLIM$meta$priors_version, "2026-12-4"),
+      "the climate card does not load the 2026-12-4 table from data/driver_priors.csv")
 konz <- clim_rich("KONZ"); harv <- clim_rich("HARV"); srer <- clim_rich("SRER")
 check(grepl("^Grassland and savanna", konz$lines$setting) && grepl("April to September rain", konz$lines$driver),
       "KONZ card does not lead with growing-season rain: '%s'", konz$lines$driver)
