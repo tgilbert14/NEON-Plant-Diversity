@@ -65,6 +65,8 @@ Rscript --vanilla scripts/test_build_script_portability.R
 Rscript --vanilla scripts/test_raw_portability.R
 Rscript --vanilla scripts/test_ui_contracts.R
 Rscript --vanilla scripts/test_climate.R
+# The climate card's shared files are the release, load, and are published.
+Rscript --vanilla -e 'source("R/climate.R"); climate_ci_check("data", "terrestrial", c("plant_richness_m2", "plant_intro_pct"))'
 
 # The committed search index must hold what the committed site bundles build.
 # Compared as R objects, not bytes: summation order changes the last bits of
