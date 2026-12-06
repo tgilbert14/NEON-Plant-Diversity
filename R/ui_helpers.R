@@ -291,45 +291,37 @@ label_positions <- function(x, y, w = 0.13, h = 0.09) {
   out
 }
 
-# Which stated rain season applies to this site's survey?  In the monsoon desert
-# the driver table states two for plant richness, one per survey: winter rain
-# for the spring survey and monsoon rain for the late-summer one.  The usual
-# survey month (July to October is late summer) picks the row; the other season
-# is not tested, and the winter-annual row for introduced cover is set aside at
-# a late-summer survey.  Returns the climate bundle with that site's rows chosen;
-# unchanged outside the monsoon desert or while the month is unknown.
-clim_for_survey <- function(b, site, response, survey_month) {
-  st <- climate_setting(b, site)
-  if (is.null(st) || !identical(st$setting, "monsoon_desert") ||
-      length(survey_month) != 1L || is.na(survey_month)) return(b)
-  late <- survey_month %in% 7:10
-  p <- b$priors
-  here <- p$setting == "monsoon_desert" & p$response == response & p$site %in% c("", site)
-  if (identical(response, "plant_richness_m2")) {
-    want <- if (late) "precip_monsoon" else "precip_winter"
-    if (!any(here & p$driver == want)) return(b)
-    p$tier[here & p$driver == want] <- "lead"
-    p <- p[!(here & p$tier != "none" & p$driver != want), , drop = FALSE]
-  } else if (identical(response, "plant_intro_pct") && late) {
-    i <- which(here & p$tier == "lead" & p$driver == "precip_winter")
-    if (!length(i)) return(b)
-    p$tier[i] <- "none"; p$driver[i] <- ""; p$sign[i] <- ""; p$lag_years[i] <- NA
-    p$reason[i] <- paste0("The stated link is winter rain and winter annuals, seen in a spring survey. ",
-                          "NEON's yearly survey here is in late summer")
-    p$waiting_for[i] <- ""
-  }
-  b$priors <- p
-  b
+# The survey month now picks the rain season inside the shared layer
+# (climate_driver_test(..., survey_month = ) in R/climate.R, 2026-12-3).  At a
+# late-summer survey in the monsoon desert the layer keeps the winter row as a
+# second driver: it is counted in the card's second p value, but it was stated
+# for a spring survey, so this app never lists that row as a result of its own
+# or prints its tier (lead, 2026-12-05).  The kept row is the one the layer
+# names in test$survey (kept = TRUE, other = its driver).
+clim_kept_row <- function(test) {
+  L <- test$links; sv <- test$survey
+  if (is.null(L) || !nrow(L) || !isTRUE(sv$kept)) return(rep(FALSE, NROW(L)))
+  L$role == "second" & L$driver %in% sv$other
 }
 
-# One plain line for the card when the survey month chose the rain season.
-clim_survey_note <- function(setting, response, survey_month) {
-  if (!identical(setting, "monsoon_desert") || !identical(response, "plant_richness_m2") ||
-      length(survey_month) != 1L || is.na(survey_month)) return(NULL)
-  if (survey_month %in% 7:10)
-    sprintf("NEON's yearly survey here is usually in %s, so this card uses the summer monsoon rain of the same year. Rain after the survey is in that total.",
-            month.name[survey_month])
-  else sprintf("NEON's yearly survey here is usually in %s, so this card uses the winter rain before it.", month.name[survey_month])
+# The link rows the details table lists as results: every row but a kept one.
+clim_listed_links <- function(test) {
+  L <- test$links
+  if (is.null(L) || !nrow(L)) return(L)
+  L[!clim_kept_row(test), , drop = FALSE]
+}
+
+# One sentence under the details table when a kept row is counted but not
+# listed; NULL otherwise.  It names the row and the survey month, never the
+# row's r, p or tier.
+clim_kept_note <- function(test) {
+  k <- clim_kept_row(test)
+  if (!any(k)) return(NULL)
+  i <- which(k)[1]
+  when <- c(precip_winter = "a spring survey", precip_monsoon = "a late-summer survey")[test$links$driver[i]]
+  if (is.na(when)) when <- "another time of year"
+  sprintf("%s is counted too but not listed: it is stated for %s, and NEON's yearly survey here is usually in %s.",
+          test$links$label[i], unname(when), month.name[test$survey$month])
 }
 
 # The fixed bout a site's yearly feed uses, from the feed's own note ("bout 2

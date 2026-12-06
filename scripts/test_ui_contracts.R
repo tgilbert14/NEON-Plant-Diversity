@@ -150,12 +150,19 @@ check(isTRUE(all.equal(site_table$mean_plot_richness[site_table$site == "STEI"],
       "site_table: STEI mean species per plot is not 72.1")
 
 # ---- the site's stated climate driver (R/climate.R) --------------------------
+# As server.R runs it: the site's usual survey month goes to the shared layer.
+clim_month <- function(s) { m <- unname(CLIM_SURVEY_MONTH[s]); if (length(m) == 1L) m else NA }
+clim_feed <- function(s, r = "plant_richness_m2")
+  CLIM_FEED[CLIM_FEED$site == s & CLIM_FEED$signal == r & !CLIM_FEED$thin, c("year", "value")]
 clim_rich <- function(s) {
-  f <- CLIM_FEED[CLIM_FEED$site == s & CLIM_FEED$signal == "plant_richness_m2" & !CLIM_FEED$thin, c("year", "value")]
-  t <- climate_driver_test(CLIM, s, "plant_richness_m2", f, explore = CLIM_EXPLORE, nperm = 300L)
+  t <- climate_driver_test(CLIM, s, "plant_richness_m2", clim_feed(s), explore = CLIM_EXPLORE, nperm = 300L,
+                           survey_month = clim_month(s))
   list(test = t, lines = climate_card_lines(t, "Species per quadrat", "plant species", up = "was higher", down = "was lower"),
        notes = CLIM_FEED$note[CLIM_FEED$site == s])
 }
+check(identical(CLIMATE_PRIORS_VERSION, "2026-12-3") && !is.null(CLIM) &&
+        identical(CLIM$meta$priors_version, "2026-12-3"),
+      "the climate card does not load the 2026-12-3 table from data/driver_priors.csv")
 konz <- clim_rich("KONZ"); harv <- clim_rich("HARV"); srer <- clim_rich("SRER")
 check(grepl("^Grassland and savanna", konz$lines$setting) && grepl("April to September rain", konz$lines$driver),
       "KONZ card does not lead with growing-season rain: '%s'", konz$lines$driver)
@@ -172,35 +179,66 @@ check(is.character(held) && grepl("survey bout 2", held, fixed = TRUE) && !grepl
 check(is.null(clim_hold_reason("monsoon_desert", 2L, 8L)) && is.null(clim_hold_reason("grassland_savanna", 2L, NA)) &&
         is.null(clim_hold_reason("monsoon_desert", NA_integer_, NA)),
       "clim_hold_reason holds a card it should show")
-# once the month is known it picks the rain season: monsoon rain for a late-summer
-# survey, winter rain for a spring one, and never both on one card
-pri_of <- function(b, r) climate_priors_for(b, "SRER", r)
-late <- pri_of(clim_for_survey(CLIM, "SRER", "plant_richness_m2", 8L), "plant_richness_m2")
-spring <- pri_of(clim_for_survey(CLIM, "SRER", "plant_richness_m2", 4L), "plant_richness_m2")
-check(identical(late$driver, "precip_monsoon") && identical(late$tier, "lead") &&
+# once the month is known the shared layer picks the rain season (2026-12-3): the
+# season under way at the survey month, otherwise the one that ended most
+# recently. At a late-summer survey monsoon rain leads and the winter row stays
+# as a second driver, counted in the card's second p value; at a spring survey
+# winter rain leads alone.
+pri_at <- function(r, m, site = "SRER") climate_priors_for(CLIM, site, r, survey_month = m)
+late <- pri_at("plant_richness_m2", 8L); spring <- pri_at("plant_richness_m2", 4L)
+check(identical(late$driver[late$tier == "lead"], "precip_monsoon") &&
+        identical(late$tier[late$driver == "precip_winter"], "second") &&
         identical(spring$driver, "precip_winter") && identical(spring$tier, "lead"),
-      "clim_for_survey does not match the stated rain season to the survey month")
-intro_late <- pri_of(clim_for_survey(CLIM, "SRER", "plant_intro_pct", 8L), "plant_intro_pct")
-intro_spring <- pri_of(clim_for_survey(CLIM, "SRER", "plant_intro_pct", 4L), "plant_intro_pct")
-check(identical(intro_late$tier, "none") && grepl("late summer", intro_late$reason) &&
-        identical(intro_spring$driver, "precip_winter"),
+      "the survey month does not pick the rain season: monsoon rain leading in August with winter rain kept second, winter rain alone in April")
+intro_late <- pri_at("plant_intro_pct", 8L); intro_spring <- pri_at("plant_intro_pct", 4L)
+check(identical(intro_late$tier, "none") &&
+        startsWith(intro_late$reason, paste0("A link with winter rain is expected only in a spring survey; ",
+                                             "NEON's yearly survey here is usually in August, during the summer monsoon")) &&
+        identical(intro_spring$driver, "precip_winter") && identical(intro_spring$tier, "lead"),
       "the winter-annual row for introduced cover is not set aside at a late-summer survey")
-check(identical(clim_for_survey(CLIM, "SRER", "plant_richness_m2", NA), CLIM) &&
-        identical(clim_for_survey(CLIM, "KONZ", "plant_richness_m2", 8L), CLIM) &&
-        identical(pri_of(CLIM, "plant_richness_m2")$driver, c("precip_winter", "precip_monsoon")),
-      "clim_for_survey changed a bundle it should leave alone, or the shared table")
-late_test <- climate_driver_test(clim_for_survey(CLIM, "SRER", "plant_richness_m2", 8L), "SRER", "plant_richness_m2",
-                                 CLIM_FEED[CLIM_FEED$site == "SRER" & CLIM_FEED$signal == "plant_richness_m2" & !CLIM_FEED$thin,
-                                           c("year", "value")], explore = CLIM_EXPLORE, nperm = 300L)
-check(identical(late_test$links$driver[late_test$links$role == "lead"], "precip_monsoon") &&
-        !"precip_winter" %in% late_test$links$driver[late_test$links$role != "explore"],
-      "SRER late-summer card does not lead with monsoon rain alone")
-check(grepl("August", clim_survey_note("monsoon_desert", "plant_richness_m2", 8L)) &&
-        grepl("winter rain", clim_survey_note("monsoon_desert", "plant_richness_m2", 4L)) &&
-        is.null(clim_survey_note("monsoon_desert", "plant_intro_pct", 8L)) &&
-        is.null(clim_survey_note("grassland_savanna", "plant_richness_m2", 8L)) &&
-        is.null(clim_survey_note("monsoon_desert", "plant_richness_m2", NA)),
-      "clim_survey_note is wrong about when it speaks")
+check(identical(pri_at("plant_richness_m2", NA)$driver, c("precip_winter", "precip_monsoon")) &&
+        identical(pri_at("plant_richness_m2", NA)$tier, c("lead", "second")) &&
+        is.null(attr(pri_at("plant_richness_m2", NA), "survey")) &&
+        identical(pri_at("plant_richness_m2", 8L, "KONZ"), climate_priors_for(CLIM, "KONZ", "plant_richness_m2")),
+      "the survey month changed rows it should leave alone")
+note_at <- function(r, m, site = "SRER") attr(pri_at(r, m, site), "survey")$note
+check(identical(note_at("plant_richness_m2", 8L), paste(
+        "NEON's yearly survey here is usually in August, so this card uses the summer monsoon rain of the same year.",
+        "Rain after the survey is in that total.")) &&
+        identical(note_at("plant_richness_m2", 4L),
+                  "NEON's yearly survey here is usually in April, so this card uses the winter rain before it.") &&
+        is.null(note_at("plant_intro_pct", 8L)) && is.null(note_at("plant_richness_m2", 8L, "KONZ")) &&
+        is.null(note_at("plant_richness_m2", NA)),
+      "the survey note is wrong about when it speaks or what it says")
+# the kept winter row: counted in the second p value, never listed as a result of
+# its own and its tier never printed (lead, 2026-12-05)
+late_test <- climate_driver_test(CLIM, "SRER", "plant_richness_m2", clim_feed("SRER"), explore = CLIM_EXPLORE,
+                                 nperm = 300L, survey_month = 8L)
+kept <- late_test$links$role == "second" & late_test$links$driver == "precip_winter"
+listed <- clim_listed_links(late_test)
+check(identical(late_test$links$driver[late_test$links$role == "lead"], "precip_monsoon") && sum(kept) == 1L &&
+        isTRUE(late_test$survey$kept) && late_test$tried == 2L &&
+        identical(listed, late_test$links[!kept, , drop = FALSE]) && !"precip_winter" %in% listed$driver,
+      "SRER late-summer card: monsoon rain leads, winter rain is counted, and the details table leaves the winter row out")
+kn <- clim_kept_note(late_test)
+check(identical(kn, paste("October to March rain is counted too but not listed: it is stated for a spring survey,",
+                          "and NEON's yearly survey here is usually in August.")),
+      "the kept-row sentence: got '%s'", kn %||% "NULL")
+late_lines <- climate_card_lines(late_test, "Species per quadrat", "plant species", up = "was higher", down = "was lower")
+check(identical(late_lines$tier, late_test$links$tier[late_test$links$role == "lead"]) &&
+        (!late_lines$tier %in% c("suggestive", "opposite", "supported") ||
+           grepl("when both seasonal drivers on this card are counted.", late_lines$caveat, fixed = TRUE)),
+      "SRER late-summer card: the caveat does not count both seasonal drivers: '%s'", late_lines$caveat %||% "")
+spring_test <- climate_driver_test(CLIM, "SRER", "plant_richness_m2", clim_feed("SRER"), explore = CLIM_EXPLORE,
+                                   nperm = 300L, survey_month = 4L)
+check(!any(clim_kept_row(spring_test)) && identical(clim_listed_links(spring_test), spring_test$links) &&
+        is.null(clim_kept_note(spring_test)) && is.null(clim_kept_note(konz$test)) &&
+        identical(clim_listed_links(konz$test), konz$test$links),
+      "a card with no kept row lists every driver it tried")
+srv <- readLines("server.R", warn = FALSE)
+check(any(grepl("links <- clim_listed_links(t)", srv, fixed = TRUE)) && !any(grepl("links <- t$links", srv, fixed = TRUE)) &&
+        !any(grepl("clim_for_survey|clim_survey_note", srv)),
+      "server.R's details table must list clim_listed_links(t), not every link row")
 lp <- label_positions(c(248, 258, 24, 455), c(-3.9, -4.2, -4.2, 23.8))
 check(lp[1] != lp[2] && identical(label_positions(10, 3), "top center"),
       "label_positions puts the years of close points on different sides")
