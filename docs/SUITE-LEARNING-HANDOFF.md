@@ -4,6 +4,13 @@ App: Plant Diversity · pass 3 production closeout plus 2026-08-03, 2026-10-21, 
 
 This file is the reusable learning package for the next companion app and the final Driver Cascade synthesis.
 
+## 2026-12-06 climate layer 2026-12-3 addendum (branch `drivers/2026-12-3`)
+
+- Make the receipt writer require the files the app cannot run without. The stage now copies `data/climate.rds` and `data/driver_priors.csv`, `scripts/write_release_receipts.mjs` stops when either is missing, and the promote step checks the staged receipt against the promoted tree, so two builds can no longer agree on a receipt that leaves a runtime file out.
+- A rule that moves into the shared layer can bring a test the app did not run before. The layer keeps SRER's October to March row as a second driver at an August survey; the app counts it in the card's second p value and says so in one sentence, and never lists it as a result of its own.
+- Shiny sends a custom message at once but holds queued input updates (`nav_select()`, `updateSelectInput()`) for the end of the flush, and `busy: idle` can arrive before that flush. A browser check that clicks a tab at "<site> ready", or at the idle edge, can be switched back by the queued `nav_select("tabs", "overview")`. Wait for the input value the flush sets, or send the ready message from `session$onFlushed()`.
+- Classification: `suite-platform` (receipt stage, browser-check readiness), `scientific-contract` (the survey month inside the shared layer, the counted second row). Driver disposition stays `CONTEXT / HOLD DRIVER INGESTION / NO DRIVER BYTE CHANGE`.
+
 ## 2026-12-05 refresh-review addendum (candidate `5309cd2`, run `47556769286`)
 
 - A fetch lane that lives on a package cache hides a dependency it can no longer resolve. The R 4.1.1 lane kept `neonUtilities` 4.x only from its cache; when the cache expired, a fresh resolve gave 2.4.3, below the token floor, and the scheduled run `47524657662` failed. The fetch now runs on the build's R 4.5.2 and dated snapshot (PR #32).
