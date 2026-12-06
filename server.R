@@ -36,6 +36,26 @@ server <- function(input, output, session) {
   }
   ctx_for <- function() rv$ctx %||% ""
 
+  # A chart's own width, steadied (the Small Mammal Tracker pattern, its PR #111).
+  # A chart that reads its width straight from session$clientData is redrawn on
+  # every pixel of change, and each redraw swaps the chart for the loader. A
+  # scrollbar that comes and goes with the chart moves the width by about 17 px,
+  # so the chart can flash several times a second. So a width is taken once, and
+  # replaced only when it moves by 24 px or more; a hidden chart (width 0) keeps
+  # its last width. Priority 100 sets it before a chart renders in the same flush.
+  # The two charts are the ones sampling_layout() lays out per year.
+  chart_widths <- reactiveValues()
+  for (id in c("invTrend", "envTrend")) local({
+    key <- id; input_name <- paste0("output_", id, "_width")
+    observe({
+      x <- session$clientData[[input_name]]
+      if (is.null(x) || !is.finite(x) || x <= 0) return()
+      cur <- isolate(chart_widths[[key]])
+      if (is.null(cur) || abs(x - cur) >= 24) chart_widths[[key]] <- x
+    }, priority = 100)
+  })
+  chart_width <- function(id) chart_widths[[id]]
+
   # ---- core reactive state -----------------------------------------------
   # pendingSite carries a site picked on the map (or in the browse list) THROUGH
   # the state cascade so the sidebar dropdowns land on THAT site instead of
@@ -1050,14 +1070,14 @@ server <- function(input, output, session) {
 
   # Design lines and gap bands from SAMPLING_NOTES (R/sampling_notes.R).
   # Design lines, gap bands and their labels for one annual chart.  The labels
-  # stack by their width on the plot as drawn (`output_id`'s width less the
-  # `side_px` its axes take), and the x axis is fixed to the plotted years, so a
-  # long label on a phone never stretches the axis.
+  # stack by their width on the plot as drawn (`output_id`'s steadied width,
+  # chart_width() above, less the `side_px` its axes take), and the x axis is
+  # fixed to the plotted years, so a long label on a phone never stretches the axis.
   sampling_layout <- function(years, output_id = NULL, side_px = 80) {
     empty <- list(shapes = list(), annotations = list(), xaxis = list(), top = 40)
     years <- suppressWarnings(as.numeric(years)); years <- years[is.finite(years)]
     if (!length(years)) return(empty)
-    w <- if (!is.null(output_id)) session$clientData[[paste0("output_", output_id, "_width")]] else NULL
+    w <- if (!is.null(output_id)) chart_width(output_id) else NULL
     ppy <- if (is.numeric(w) && length(w) == 1L && is.finite(w) && w > side_px + 40)
       (w - side_px) / (max(years) - min(years) + 1) else NULL
     out <- tryCatch(sampling_marks(rv$site, years, dark = is_dark(), px_per_year = ppy), error = function(e) NULL)
