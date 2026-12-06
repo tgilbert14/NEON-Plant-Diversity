@@ -476,7 +476,6 @@ server <- function(input, output, session) {
       links <- clim_listed_links(t)    # a kept second row is counted, never listed (R/ui_helpers.R)
       tab <- if (!is.null(links) && nrow(links)) {
         fmt_r <- function(r) ifelse(is.finite(r), sprintf("%+.2f", r), "")
-        fmt_p <- function(p) ifelse(is.finite(p), ifelse(p < 0.001, "under 0.001", formatC(p, format = "f", digits = 2)), "")
         role <- c(lead = "Expected main driver", second = "Second stated driver", explore = "Also tried")[links$role]
         tags$table(class = "table table-sm clim-table",
           tags$thead(tags$tr(tags$th("Driver"), tags$th("Role"), tags$th("Lag, years"), tags$th("Pairs"),
@@ -484,7 +483,7 @@ server <- function(input, output, session) {
           tags$tbody(lapply(seq_len(nrow(links)), function(i) tags$tr(
             tags$td(links$label[i]), tags$td(unname(role[i])), tags$td(links$lag[i]), tags$td(links$n[i]),
             tags$td(if (links$n[i] >= 6) fmt_r(links$r[i]) else ""),
-            tags$td(if (links$n[i] >= 6) fmt_p(links$p_adj[i]) else "")))))
+            tags$td(if (links$n[i] >= 6) clim_fmt_p(links$p_adj[i]) else "")))))   # the card's digits (R/ui_helpers.R)
       }
       thin <- if (!is.null(f)) f[f$thin, , drop = FALSE] else NULL
       showModal(modalDialog(
