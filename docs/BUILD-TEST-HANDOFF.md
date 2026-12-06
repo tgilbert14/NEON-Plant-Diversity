@@ -2,6 +2,40 @@
 
 This is the release boundary for Plant Diversity. A local success, a green deployment log, and a healthy public app are three different receipts; release requires all three.
 
+## 2026-12-06 18:43 UTC - [Claude] shared climate layer 2026-12-4, card statistics on one line, the CI template (branch `layer/2026-12-4`)
+
+- Scope: from master `b505b80`. `R/climate.R`, `data/driver_priors.csv` and `scripts/test_climate.R` copied from the
+  2026-12-4 release (md5 `e30e92d5…`, `97cccfda…`, `14b198e3…`, each equal to the release table); `data/climate.rds`
+  unchanged (`7996ccc3…`). Wording only: no plant card line changes. The version pin in `scripts/test_ui_contracts.R`
+  (the check at 163 to 165) moves to 2026-12-4; with the new layer and the old pin that check fails, as the release
+  notes say. The climate test passes 90 checks with 6 skipped, and `climate_ci_check()` passes.
+- One line per statistic: `server.R` passes both cards' setting, driver and caveat lines, the held card's setting line,
+  the survey note on the card and in the modal, the "in context" line and the modal's setting line through
+  `climate_nbsp()`, and the association scan's "permutation p" (`output$envCorrNote`, page only). Not the "Why this
+  driver" line (table text) and not the held card's reason (the app's own wait). `scripts/test_ui_contracts.R` gains
+  two checks; both fail with master's `server.R` beside this branch's layer and test, and one-line mutations of this
+  branch fail them one at a time (the "in context" line unwrapped; the permutation p unwrapped; the held card's
+  reason wrapped).
+- Before and after: Playwright 1.62.1 Chromium, a `git archive` of master against this branch, `PDE_LIVE=0`, no NEON
+  token, outside HTTP refused. Each statistic's text, from its letter to the end of its value, as a DOM Range;
+  `getClientRects()` tops more than 2 px apart are separate lines.
+  - 375 and 1440 px, SRER and JORN (r and p on the richness card, and on JORN's introduced-share card) and DSNY (16 °C;
+    cards and modals), 22 statistics: 0 split on master, 0 on the branch.
+  - The same cards at every width from 320 to 440 px, step 2, 549 statistic-widths: master 89 split at 45 widths (61 on
+    the richness card, 28 on the introduced-share card), branch 0.
+  - The permutation p at SRER, JORN, HARV, KONZ, CPER and ONAQ, 375 and 1440 px and the sweep: 0 split on either (the
+    short `ec-meta` span moves to a new line whole); the branch serves U+00A0 on each side of its "=".
+  - No console error in any run.
+- CI template: synced from TG-Data-Apps `990deec` with `neon-ci-sync.mjs --write`; the 15 shared files equal the
+  template byte for byte. `ci/setter-priority.allow` holds no entry; the scan reads "setters ok: 26 observers in 14 R
+  files". `ci/app.conf` gains `PHONE_SITES="SRER HARV"`, `PHONE_PICKER="map #picker-map"` and `PHONE_ENV="PDE_LIVE=0"`.
+- Local PASS: `BOOT_PORT=8871 bash ci/local.sh` exit 0 with Playwright (109 s; "phone ok: ?site=SRER, then HARV
+  through the picker, at 390 px ... no update refused"), and `NODE_PATH=/nonexistent BOOT_PORT=8891 bash ci/local.sh`
+  exit 0 with one skip line (102 s). `node ci/manifest.mjs fix`: runtime receipt `sha256:5fcc142e…` to
+  `sha256:dba8c1fe…`; cover receipt unchanged.
+- Not verified: WebKit and Firefox; the deployed app (after the merge, `live` on the merge commit). Left in place, as
+  the brief asked: the 2026-12-3 mentions in `R/ui_helpers.R:295` and `README.md:163` (comments and docs).
+
 ## 2026-12-06 04:40 UTC - [Claude] a tab chosen at ready stays chosen, steadied chart widths, the table's p digits (branch `fix/tab-switch-and-width`)
 
 - Scope: the three residual risks of the entry below. (1) `ingest()` in `server.R` sends the count-up and the

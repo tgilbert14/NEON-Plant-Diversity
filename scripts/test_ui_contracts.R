@@ -160,9 +160,9 @@ clim_rich <- function(s) {
   list(test = t, lines = climate_card_lines(t, "Species per quadrat", "plant species", up = "was higher", down = "was lower"),
        notes = CLIM_FEED$note[CLIM_FEED$site == s])
 }
-check(identical(CLIMATE_PRIORS_VERSION, "2026-12-3") && !is.null(CLIM) &&
-        identical(CLIM$meta$priors_version, "2026-12-3"),
-      "the climate card does not load the 2026-12-3 table from data/driver_priors.csv")
+check(identical(CLIMATE_PRIORS_VERSION, "2026-12-4") && !is.null(CLIM) &&
+        identical(CLIM$meta$priors_version, "2026-12-4"),
+      "the climate card does not load the 2026-12-4 table from data/driver_priors.csv")
 konz <- clim_rich("KONZ"); harv <- clim_rich("HARV"); srer <- clim_rich("SRER")
 check(grepl("^Grassland and savanna", konz$lines$setting) && grepl("April to September rain", konz$lines$driver),
       "KONZ card does not lead with growing-season rain: '%s'", konz$lines$driver)
@@ -301,5 +301,52 @@ width_reads <- width_reads[!grepl("^\\s*#", width_reads)]
 check(length(width_reads) == 1L && grepl("session$clientData[[input_name]]", width_reads, fixed = TRUE) &&
         any(grepl("w <- if (!is.null(output_id)) chart_width(output_id) else NULL", srv, fixed = TRUE)),
       "sampling_layout() must read chart_width(); a raw session$clientData width read redraws a chart on every pixel")
+
+# ---- a statistic stays on one line of the page (2026-12-06) -----------------
+# Climate layer 2026-12-4's climate_nbsp() puts a no-break space on each side of
+# the "=" in "r = " and "p = " and between a number and "°C", so a phone does not
+# break a statistic from its value. It goes where a card line becomes HTML: the
+# card's setting, driver, caveat and survey-note lines (the held card's setting
+# too), the "in context" line and the modal's setting and survey-note lines, and
+# the association scan's "permutation p". Not the "Why this driver" line (table
+# text, no statistic), not the held card's reason (the app's own wait), and
+# nothing written to a file. This check fails on master b505b80.
+nbsp_call <- function(e) is.call(e) && identical(e[[1]], as.name("climate_nbsp"))
+class_of <- function(e) {
+  k <- if (is.null(names(e))) integer() else which(names(e) == "class")
+  if (length(k) == 1L && is.character(e[[k]])) e[[k]] else NA_character_
+}
+uses <- list(); blocks <- list()
+walk_nbsp <- function(e, parent = NULL) {
+  if (!is.call(e)) return(invisible())
+  guard <- is.call(parent) && identical(parent[[1]], as.name("is.null"))
+  key <- if (identical(e[[1]], as.name("$")) && identical(e[[2]], as.name("ln")) &&
+             as.character(e[[3]]) %in% c("setting", "driver", "caveat")) as.character(e[[3]])
+         else if (identical(e[[1]], as.name("survey_note")) && length(e) == 1L) "survey_note"
+         else if (identical(e[[1]], as.name("sprintf")) && is.character(e[[2]]) &&
+                  grepl("permutation <b>p = ", e[[2]], fixed = TRUE)) "permutation_p"
+         else NULL
+  if (!is.null(key) && !guard) uses[[length(uses) + 1L]] <<- data.frame(key = key, wrapped = nbsp_call(parent))
+  cls <- class_of(e)
+  if (!is.na(cls) && (startsWith(cls, "ec-clim-line") || identical(cls, "clim-context"))) {
+    nm <- names(e); if (is.null(nm)) nm <- rep("", length(e))
+    body <- as.list(e)[-1L][!nzchar(nm[-1L])]
+    blocks[[length(blocks) + 1L]] <<- data.frame(
+      class = cls, hold = length(body) == 1L && identical(body[[1]], as.name("h")),
+      wrapped = length(body) > 0L && all(vapply(body, nbsp_call, logical(1))))
+  }
+  for (i in seq_along(e)[-1L]) if (!identical(e[[i]], quote(expr = ))) walk_nbsp(e[[i]], e)
+}
+for (ex in parse("server.R", keep.source = FALSE)) walk_nbsp(ex)
+uses <- do.call(rbind, uses); blocks <- do.call(rbind, blocks)
+want <- c(setting = 3L, driver = 1L, caveat = 1L, survey_note = 2L, permutation_p = 1L)
+got <- if (is.null(uses)) integer(5) else as.integer(table(factor(uses$key, names(want))))
+check(!is.null(uses) && all(uses$wrapped) && identical(got, unname(want)),
+      "server.R: every card line, the modal's setting and survey-note lines and the permutation p must pass through climate_nbsp() (found %s)",
+      paste(sprintf("%s %d", names(want), got), collapse = ", "))
+check(!is.null(blocks) && sum(blocks$class == "clim-context") == 1L && sum(blocks$hold) == 1L &&
+        all(blocks$wrapped[!blocks$hold]) && !any(blocks$wrapped[blocks$hold]) &&
+        sum(startsWith(blocks$class, "ec-clim-line")) == 6L,
+      "server.R: each ec-clim-line div but the held card's reason, and the \"in context\" paragraph, carry their text through climate_nbsp()")
 
 cat("ui-contract fixtures: PASS\n")
