@@ -64,15 +64,19 @@ for (const site of sites) {
     await page.waitForFunction(() => window.__tabCheck && window.__tabCheck.clicked, null, { timeout: 120000 });
     await page.waitForTimeout(HOLD_MS);
     const state = await page.evaluate(() => {
-      // the open pane of this tabset (its panes are tab-<tabsetid>-<n>), named by the link that opens it
+      // The open pane, named by the link that opens it. Every tab's link is in
+      // the nav, a menu's items too; a menu's panes carry the menu's own
+      // tabsetid, so each link is followed to its pane rather than matching ids.
       const nav = document.getElementById("tabs");
-      const id = nav ? nav.getAttribute("data-tabsetid") : null;
-      const pane = id ? document.querySelector(`.tab-pane.active[id^="tab-${id}-"]`) : null;
-      const link = pane ? nav.querySelector(`a[href="#${pane.id}"]`) : null;
+      const links = nav ? Array.from(nav.querySelectorAll('a[data-value][href^="#tab-"]')) : [];
+      const open = links.filter((a) => {
+        const pane = document.getElementById(a.getAttribute("href").slice(1));
+        return pane && pane.classList.contains("active");
+      }).map((a) => a.getAttribute("data-value"));
       return {
         readyAt: window.__tabCheck.readyAt,
         input: window.Shiny && window.Shiny.shinyapp ? window.Shiny.shinyapp.$inputValues.tabs : null,
-        pane: link ? link.getAttribute("data-value") : null,
+        pane: open.length ? open.join(" and ") : null,
       };
     });
     const ok = state.input === TAB && state.pane === TAB;
