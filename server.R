@@ -177,8 +177,17 @@ server <- function(input, output, session) {
         setNames(pl, sprintf("%s · %d species", short_plot(pl), rv$lb$richness))),
       selected = "", server = TRUE)
     nav_select("tabs", "overview")
-    session$sendCustomMessage("countUp", list())
-    session$sendCustomMessage("loadDone", list(site = b$meta$site %||% "site"))
+    # nav_select() and the update*Input() calls above wait for the end of this
+    # flush, but a custom message goes out at once. Sent here, "ready" reached the
+    # browser first, and a tab chosen in that moment was switched back to
+    # Overview when the flush landed. So the count-up and the ready message go
+    # after the flush (Shiny's browser side handles messages in order): by
+    # "ready", the switch to Overview and the sidebar updates are applied.
+    site_code <- b$meta$site %||% "site"
+    session$onFlushed(function() {
+      session$sendCustomMessage("countUp", list())
+      session$sendCustomMessage("loadDone", list(site = site_code))
+    }, once = TRUE)
     invisible(TRUE)
   }
 

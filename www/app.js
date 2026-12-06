@@ -7,10 +7,10 @@
 function animateCount(el) {
   if (el.dataset.animated === "1") return;
   el.dataset.animated = "1";
-  // A freshly-rendered hero counter means a site just finished loading, the
-  // most reliable signal to dismiss the loading overlay (no reliance on a
-  // custom Shiny message, which doesn't always register in time).
-  if (typeof smtLoadDone === "function") smtLoadDone({ site: window.__plantSite || "" });
+  // The counter only counts. It used to dismiss the loading overlay and mark the
+  // site ready as soon as it rendered, but it renders partway through the flush
+  // that also carries the server's switch to Overview, so a tab chosen then was
+  // switched back. Only the server's loadDone, sent after that flush, says ready.
   const target = parseFloat(el.getAttribute("data-target")) || 0;
   const suffix = el.dataset.suffix || "";          // e.g. "d", "m", "g"
   const isFloat = !Number.isInteger(target);
@@ -112,12 +112,12 @@ function smtLoadDone(message) {
   }
 }
 
-// The loadDone message reaches the browser before the hero output does. A
-// scroll made then lands on the tab strip, and the hero renders above the fold
-// (scroll anchoring keeps the tabs in place). So the scroll and focus wait for
-// the hero band of the site that loaded, whichever path sees it first:
-// loadDone, the hero's count-up, or the DOM observer; they run once per load,
-// gated by the flag smtLoadStart raised (PD-21). behavior 'auto' because smooth
+// The scroll and focus wait for the hero band of the site that loaded. The
+// server now sends loadDone after the flush that renders the hero, so loadDone
+// normally finds it; the DOM observer stays as the second path. They run once
+// per load, gated by the flag smtLoadStart raised (PD-21); a scroll made before
+// the hero exists lands on the tab strip, and the hero renders above the fold
+// (scroll anchoring keeps the tabs in place). behavior 'auto' because smooth
 // scrollIntoView no-ops inside bslib fill containers.
 function smtTryReveal() {
   var site = window.__smtRevealSite;
