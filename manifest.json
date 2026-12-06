@@ -3553,16 +3553,16 @@
       "checksum": "469ad914fd739fcd508b43191b00da1f"
     },
     "R/ui_helpers.R": {
-      "checksum": "e2609f4e6fa545eee29c0cf3e6381837"
+      "checksum": "ef397c9835eefa314cb70e0eb122b214"
     },
     "server.R": {
-      "checksum": "981e284a3fe60fcd1dd41d99579d66cb"
+      "checksum": "700d86813428ed012f4f67c230b38f8d"
     },
     "ui.R": {
       "checksum": "db3b1e2e3b292a959a87ff7a722afc89"
     },
     "www/app.js": {
-      "checksum": "b6f4f046e09a46692b6996b5d2e63257"
+      "checksum": "91767d0773fd13a99449c830e36530c8"
     },
     "www/assets/plant-nested-quadrat-hero-mobile-v1.jpg": {
       "checksum": "a33bc7efcf7d6469d3f5e5c7a9b1a850"
@@ -3577,7 +3577,7 @@
       "checksum": "95c2ddd01c3373e14220854068df7520"
     },
     "www/runtime-receipt.txt": {
-      "checksum": "27309799e1a960da0126052738b23389"
+      "checksum": "52d5a5f7a8f5bac8dc901b872503946e"
     },
     "www/styles.css": {
       "checksum": "099c23dfde6b2b6aff8a0219669acda5"
