@@ -77,6 +77,14 @@ OCC_REQUIRED <- c(
 GROUND_REQUIRED <- c(
   "plotID", "subplotID", "year", "bout", "otherVariables", "percentCover"
 )
+# The per-visit effort table (scripts/plant_effort_table.R), in every bundle
+# from the December 2026 family on. The climate card's survey month comes from
+# it (plant_survey_month()), so a family without it would pass every other
+# check and quietly put the monsoon-desert cards back on hold.
+EFFORT_REQUIRED <- c(
+  "year", "bout", "plotID", "scale", "n_subplots", "n_subplots_impractical",
+  "sampling_impractical", "end_month"
+)
 SITE_INDEX_REQUIRED <- c(
   "site", "richness", "n_plots", "pct_introduced", "dominant_family", "lat", "lng"
 )
@@ -141,6 +149,12 @@ for (path in site_files) {
       note(sprintf("%s has ground cover outside 0..100", path))
     n_dup <- sum(duplicated(as.data.frame(bundle$ground)))
     if (n_dup) note(sprintf("%s ground carries %d exact duplicate rows", path, n_dup))
+  }
+  if (!is.data.frame(bundle$effort) || !nrow(bundle$effort)) {
+    note(sprintf("%s has no per-visit effort table (scripts/plant_effort_table.R)", path))
+  } else {
+    missing <- setdiff(EFFORT_REQUIRED, names(bundle$effort))
+    if (length(missing)) note(sprintf("%s effort lacks: %s", path, paste(missing, collapse = ",")))
   }
   meta <- bundle$meta
   if (!is.list(meta) ||
@@ -787,6 +801,7 @@ if (!file.exists("manifest.json")) {
       list.files("R", pattern = "[.]R$", full.names = TRUE),
       list.files("www", recursive = TRUE, full.names = TRUE),
       Sys.glob("data/*.rds"),
+      "data/driver_priors.csv",
       list.files("data/sites", pattern = "[.]rds$", full.names = TRUE),
       list.files("data/env", pattern = "[.]rds$", full.names = TRUE),
       list.files("data/expected", pattern = "[.]rds$", full.names = TRUE),

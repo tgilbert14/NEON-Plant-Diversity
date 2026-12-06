@@ -2,6 +2,50 @@
 
 This is the release boundary for Plant Diversity. A local success, a green deployment log, and a healthy public app are three different receipts; release requires all three.
 
+## 2026-12-06 03:40 UTC - [Claude] shared climate layer 2026-12-3 and the receipt fixes (branch `drivers/2026-12-3`)
+
+- Scope: `R/climate.R`, `data/driver_priors.csv` and `scripts/test_climate.R` copied byte for byte from the suite
+  release 2026-12-3 (md5 `bb8fc3a7…`, `1d82047d…`, `bd4ad47a…`; `data/climate.rds` stays `7996ccc3…`). The
+  survey-month rule now lives in the layer: the card passes `survey_month` to `climate_driver_test()`, and
+  `clim_for_survey()` and `clim_survey_note()` are gone. At SRER the October to March row, whose season ended before
+  the August survey, stays as a second driver. It is counted in the card's second p value; the details table never
+  lists it or prints its tier, and one sentence under the table says it is counted (lead decision, 2026-12-05). The
+  details view's short-record note reads "5 of 6 years so far.", as the card does.
+- The candidate review's receipt defects, fixed: the refresh stage copies `data/climate.rds` and
+  `data/driver_priors.csv`; `scripts/write_release_receipts.mjs` stops when either is missing and hashes the table;
+  the promote step runs `write_release_receipts.mjs --check` against the promoted tree. `scripts/verify_bundle.R`
+  requires the per-visit `effort` table with its eight columns in every bundle. Its bundle check (line 109) never
+  required `effort`, and the committed bundles pass with and without the new requirement; the gap was the missing
+  requirement this file recorded on 2026-12-05. `data/driver_priors.csv` is in `manifest.json` (162 files), the
+  exact-manifest check and `ci/app.conf`, and `ci/test.sh` runs `climate_ci_check()`.
+- Local PASS: `BOOT_PORT=7413 bash ci/local.sh` exit 0 (R 4.5.2, macOS 27.2.1 arm64). `scripts/test_climate.R`
+  86 passed and 5 skipped (the checks that need the release fixtures); `scripts/test_ui_contracts.R` PASS, its
+  climate block rewritten against the layer. Runtime receipt `sha256:c371e01f…`; cover receipt unchanged
+  (`sha256:204b5128…`).
+- Refresh replay, local: the `skip_download` path of `refresh-data.yml` on a `git archive` of the branch built
+  twice with identical bytes, the stage held both climate files, `--check` passed on the promoted tree,
+  `verify_bundle.R` passed, the release tarball carried both files, and the publisher's `rsync --delete` into a fresh
+  copy deleted nothing and left both md5s as released. With either file missing from the stage the receipt writer
+  stops; with a bundle that has no `effort` table, `verify_bundle.R` fails.
+- Browser: Playwright 1.62.1 Chromium against the local app on port 7413, 1440 and 390 px, SRER, JORN, MOAB, HARV
+  and KONZ, and DCFS for the short-record note. Both cards show at every site; their lines equal the layer's text
+  computed from the committed bytes; no console error; no horizontal overflow at 390 px. SRER reads "Suggestive,
+  not settled: p = 0.019 for this one stated test and 0.036 when both seasonal drivers on this card are counted."
+- Against production (served receipt `sha256:99eaa1b4…`, the same as master `6402fbf`, the five sites read in the
+  browser): of 92 cards none changes tier, and 85 lines change. 65 cards gain a "Waiting for ..." line, 14 no-link
+  cards read "No clear link yet ..." with the smallest r the record could show, two short records read "5 of 6 years
+  so far.", "all 2" becomes "both" at JORN and MOAB, SRER's species card prints both p values in lower case, and
+  SRER's introduced-share card gives its reason in the layer's words and adds "Waiting for a spring survey."
+- Not verified: the refresh workflow on GitHub (no dispatch); the package half of the manifest check, which only CI
+  runs; WebKit; export and PDF parity.
+- Residual risk: the details table prints the corrected p to two decimals ("0.04") where the card prints three
+  ("0.036"), as on master. `sampling_layout()` in `server.R` still reads a chart width from `session$clientData`
+  directly. A tab chosen in the moment between "<site> ready" and the server's next flush is switched back to
+  Overview: `ingest()` queues `nav_select("tabs", "overview")` for the flush but sends `loadDone` at once (seen in a
+  message timeline; on master as well).
+- Next: the lead reviews the counted-row sentence and the `effort` requirement; after the merge, `live` on the
+  merge commit.
+
 ## 2026-12-05 23:07 UTC - [Claude] review of the December candidate `5309cd2` (branch `review/2026-12-candidate`)
 
 - Scope: the human review the `check` gate requires before candidate `5309cd2` (refresh run `47556769286`,

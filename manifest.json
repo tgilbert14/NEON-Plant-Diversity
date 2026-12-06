@@ -3117,6 +3117,9 @@
     "data/climate.rds": {
       "checksum": "7996ccc3a5c60d351502d88b960cac1c"
     },
+    "data/driver_priors.csv": {
+      "checksum": "1d82047d27a7f57f1f1b57ea79518138"
+    },
     "data/env/ABBY.rds": {
       "checksum": "7ab41721cc285cd950c65775f7c43658"
     },
@@ -3520,7 +3523,7 @@
       "checksum": "6ffa16c0312be5994c81ed43d6f5c465"
     },
     "R/climate.R": {
-      "checksum": "969b6ac65549e6843dacb51fe1747588"
+      "checksum": "bb8fc3a7c76767fb7a75c3b961291e2b"
     },
     "R/env_helpers.R": {
       "checksum": "4a6a43fa0672a9a1059dfc5a432b10e1"
@@ -3550,10 +3553,10 @@
       "checksum": "469ad914fd739fcd508b43191b00da1f"
     },
     "R/ui_helpers.R": {
-      "checksum": "81963bb564441aee68b9bc06318e22fc"
+      "checksum": "e2609f4e6fa545eee29c0cf3e6381837"
     },
     "server.R": {
-      "checksum": "6d86873e13a005053a89336d7f1c8f60"
+      "checksum": "981e284a3fe60fcd1dd41d99579d66cb"
     },
     "ui.R": {
       "checksum": "db3b1e2e3b292a959a87ff7a722afc89"
@@ -3574,7 +3577,7 @@
       "checksum": "95c2ddd01c3373e14220854068df7520"
     },
     "www/runtime-receipt.txt": {
-      "checksum": "e6a0039e9c9a993200b5427953182008"
+      "checksum": "27309799e1a960da0126052738b23389"
     },
     "www/styles.css": {
       "checksum": "099c23dfde6b2b6aff8a0219669acda5"

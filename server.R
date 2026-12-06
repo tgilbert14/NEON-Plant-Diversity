@@ -363,15 +363,12 @@ server <- function(input, output, session) {
       s <- rv$site; f <- feed()
       if (is.null(s) || is.null(f) || is.null(CLIM)) return(NULL)
       y <- f[!f$thin & is.finite(f$value), c("year", "value"), drop = FALSE]
-      # the usual survey month picks the rain season in the monsoon desert
-      tryCatch(climate_driver_test(clim_for_survey(CLIM, s, response, survey_month()), s, response, y,
-                                   explore = CLIM_EXPLORE), error = function(e) NULL)
-    })
-    survey_note <- reactive({
-      s <- rv$site; if (is.null(s) || is.null(CLIM)) return(NULL)
-      clim_survey_note(climate_setting(CLIM, s)$setting, response, survey_month())
+      # the usual survey month picks the rain season in the monsoon desert (R/climate.R)
+      tryCatch(climate_driver_test(CLIM, s, response, y, explore = CLIM_EXPLORE, survey_month = survey_month()),
+               error = function(e) NULL)
     })
     lines <- reactive(climate_card_lines(test(), noun, plural, up = "was higher", down = "was lower"))
+    survey_note <- reactive(lines()$note)
     hold <- reactive({
       s <- rv$site; f <- feed(); if (is.null(s) || is.null(f) || is.null(CLIM)) return(NULL)
       clim_hold_reason(climate_setting(CLIM, s)$setting, clim_feed_bout(f$note), survey_month())
@@ -447,7 +444,7 @@ server <- function(input, output, session) {
           climate_rank_words(CLIM, s, cp$L$driver, yr) %||% ""), "")
         tags$p(class = "clim-context", paste0(paste(words, collapse = "; "), "."))
       }
-      links <- t$links
+      links <- clim_listed_links(t)    # a kept second row is counted, never listed (R/ui_helpers.R)
       tab <- if (!is.null(links) && nrow(links)) {
         fmt_r <- function(r) ifelse(is.finite(r), sprintf("%+.2f", r), "")
         fmt_p <- function(p) ifelse(is.finite(p), ifelse(p < 0.001, "under 0.001", formatC(p, format = "f", digits = 2)), "")
@@ -470,13 +467,13 @@ server <- function(input, output, session) {
         if (!is.null(cp)) tagList(
           plotlyOutput(id("climScatter"), height = "320px"),
           tags$p(class = "clim-note",
-            if (nrow(cp$m) < 6) sprintf("%d usable years so far. Six are needed before a direction or a correlation is shown.", nrow(cp$m))
+            if (nrow(cp$m) < 6) sprintf("%d of 6 %s so far.", nrow(cp$m), if (cp$L$lag == 0L) "years" else "year-pairs")
             else "Each point is one survey year, labelled with that year. The dashed line is a straight-line fit."),
           context),
         if (!is.null(tab)) tagList(
           tags$p(class = "clim-note", tags$b("Every driver tried on this card. "),
                  "Only the expected main driver can be called supported; the others can say no more than suggestive. ",
-                 "The corrected p counts all of them."),
+                 "The corrected p counts all of them.", if (!is.null(clim_kept_note(t))) paste0(" ", clim_kept_note(t))),
           div(class = "clim-table-wrap", tab)),
         if (!is.null(thin) && nrow(thin)) tags$p(class = "clim-note", tags$b("Years left out. "),
           { why <- thin$note; u <- unique(why)

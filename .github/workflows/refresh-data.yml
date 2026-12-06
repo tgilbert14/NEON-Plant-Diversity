@@ -431,6 +431,10 @@ jobs:
             stage="$RUNNER_TEMP/plant-stage-$pass"
             mkdir -p "$stage/data" "$stage/data-sample"
             cp -R data/env data/expected data/authority "$stage/data/"
+            # The climate card's two shared files: no step here writes them, and the
+            # runtime receipt below must hash them (write_release_receipts.mjs stops
+            # when either is missing from the stage).
+            cp data/climate.rds data/driver_priors.csv "$stage/data/"
             if [ "$SKIP_DOWNLOAD" = "true" ]; then
               cp -R data/sites "$stage/data/sites"
               if [ -d data/source ]; then cp -R data/source "$stage/data/source"; fi
@@ -543,6 +547,8 @@ jobs:
           cp "$RUNNER_TEMP/plant-stage-first/data/annual_signals.rds" data/annual_signals.rds
           cp "$RUNNER_TEMP/plant-stage-first/data/site_card_index.rds" data/site_card_index.rds
           cp "$RUNNER_TEMP/plant-stage-first/runtime-receipt.txt" www/runtime-receipt.txt
+          # The staged receipt must describe the promoted tree, static files included.
+          PDE_SKIP_COVER_RECEIPT=1 node scripts/write_release_receipts.mjs --check
           Rscript --vanilla scripts/write_manifest.R
           sha256sum manifest.json > "$RUNNER_TEMP/manifest-first.txt"
           Rscript --vanilla scripts/write_manifest.R
