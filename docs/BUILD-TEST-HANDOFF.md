@@ -2,6 +2,50 @@
 
 This is the release boundary for Plant Diversity. A local success, a green deployment log, and a healthy public app are three different receipts; release requires all three.
 
+## 2026-12-06 04:40 UTC - [Claude] a tab chosen at ready stays chosen, steadied chart widths, the table's p digits (branch `fix/tab-switch-and-width`)
+
+- Scope: the three residual risks of the entry below. (1) `ingest()` in `server.R` sends the count-up and the
+  site's `loadDone` from `session$onFlushed(once = TRUE)`, after the flush that carries
+  `nav_select("tabs", "overview")` and the sidebar updates, and `animateCount()` in `www/app.js` no longer calls
+  `smtLoadDone()`: it rendered partway through that flush and said ready too. Shiny's browser side handles messages
+  in order, so "ready" now arrives after the switch to Overview is applied. The paths that load nothing still send
+  their bare `loadDone` at once. (2) `sampling_layout()` reads `chart_width()`, the Small Mammal Tracker steadied
+  width (its PR #111): an observer per chart at priority 100 keeps the width and moves it only on a change of 24 px
+  or more, and a hidden chart keeps its last width. (3) The details table prints a corrected p with `clim_fmt_p()`
+  (`R/ui_helpers.R`), the card's rule: three decimals under 0.1, two from 0.1, "under 0.001" below that.
+  `scripts/check_tab_after_load.mjs` is new. `scripts/test_ui_contracts.R` gains five checks (the p rule against the
+  layer's own `fmt_p` on 2,011 values, the table's call, the ready messages inside `session$onFlushed()`, the one
+  `smtLoadDone()` caller, the one width read); each fails on master.
+- Before and after: Playwright 1.62.1 Chromium against the local app on port 7413, master from a `git archive` of
+  `03bffe5`. No console error in any run on either.
+  - Tab check (`NODE_PATH="$(npm root -g)" node scripts/check_tab_after_load.mjs`: clicks Diversity in the observer
+    that sees `data-site-ready="true"`, reads the tabs input and the open pane 2 s later; SRER, JORN, MOAB, HARV and
+    KONZ; three runs): master 15 of 15 switched back to Overview, branch 15 of 15 kept Diversity. The check's first
+    version found no open pane for a tab inside the Explore menu (a menu's panes carry the menu's own tabsetid); it
+    follows each link to its pane since `a840794`, and the runs above are with that version.
+  - Warm switch in one session (SRER, JORN, MOAB, HARV, KONZ, SRER through `pickSite`, the click on "<SITE> ready"):
+    master 5 of 5 switched back, branch 0 of 5.
+  - Load order, cold, 1440 and 390 px, 10 loads: master marked the site ready and hid the overlay 390 to 460 ms before
+    the hero band existed at 10 of 10; the branch does both 11 to 30 ms after it at 10 of 10. The hero arrives as
+    before (median 895 ms master, 871 ms branch). The count-ups reach their targets (4 of 4), focus moves to
+    `#main-content` and `?site=` is kept at every load on both.
+  - `invTrend` and `envTrend`, first show and then four 17 px width changes (1324 and 1307 px at 1440, 274 and 257 px
+    at 390), 10 loads: 20 first-show draws on both; redraws master 80 (4 per chart per load), branch 0. A resize from
+    1324 to 984 px and back still redraws once each way (SRER, KONZ).
+  - Richness details table against the card: master SRER 0.04 against 0.036, JORN 0.06 against 0.056, MOAB 0.04
+    against 0.043; branch 0.036, 0.056 and 0.043 in both. The modal screenshots stay outside the repository, in the
+    local workspace's `shots/drivers-v3/plant-diversity/tabs-followup/`.
+- Local PASS: `BOOT_PORT=7413 bash ci/local.sh` exit 0 (R 4.5.2, macOS 27.2.1 arm64). `node ci/manifest.mjs fix`:
+  runtime receipt `sha256:5fcc142e…`; cover receipt unchanged (`sha256:204b5128…`).
+- Not verified: WebKit and Firefox; the deployed app (after the merge, `live` on the merge commit); the package half
+  of the manifest check, which only CI runs.
+- Residual risk: the site is called ready later than before (median 897 ms against 444 ms on master), no later than
+  the hero it announces. `smtLoadStart()` leaves `data-site-ready="true"` during a warm load, so a script waiting on
+  that attribute after a switch reads the previous site; the status text ("<SITE> ready") marks a warm load. The tab
+  check needs a running app and Playwright, and no CI job runs it.
+- Next: the lead reviews; after the merge, `live` on the merge commit; the lead decides whether the tab check joins
+  a CI job.
+
 ## 2026-12-06 03:40 UTC - [Claude] shared climate layer 2026-12-3 and the receipt fixes (branch `drivers/2026-12-3`)
 
 - Scope: `R/climate.R`, `data/driver_priors.csv` and `scripts/test_climate.R` copied byte for byte from the suite

@@ -324,6 +324,15 @@ clim_kept_note <- function(test) {
           test$links$label[i], unname(when), month.name[test$survey$month])
 }
 
+# A corrected p for the details table, in the card's digits (fmt_p inside
+# climate_card_lines() in R/climate.R: three decimals under 0.1, two from 0.1,
+# "under 0.001" below that), so the table and the card print the same number.
+# Blank where there is no p.  scripts/test_ui_contracts.R fails if the layer's
+# own rule changes and this copy does not.
+clim_fmt_p <- function(p) vapply(p, function(x) {
+  if (!is.finite(x)) "" else if (x < 0.001) "under 0.001" else formatC(x, format = "f", digits = if (x < 0.1) 3 else 2)
+}, "")
+
 # The fixed bout a site's yearly feed uses, from the feed's own note ("bout 2
 # only ..."); NA at a site NEON surveys once a year.
 clim_feed_bout <- function(notes) {

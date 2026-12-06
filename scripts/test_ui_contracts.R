@@ -239,8 +239,67 @@ srv <- readLines("server.R", warn = FALSE)
 check(any(grepl("links <- clim_listed_links(t)", srv, fixed = TRUE)) && !any(grepl("links <- t$links", srv, fixed = TRUE)) &&
         !any(grepl("clim_for_survey|clim_survey_note", srv)),
       "server.R's details table must list clim_listed_links(t), not every link row")
+# the details table prints a corrected p in the card's digits (2026-12-05; it had
+# two decimals, so SRER's card said 0.036 and its table 0.04): three decimals
+# under 0.1, two from 0.1, "under 0.001" below that, blank where there is no p
+fp <- clim_fmt_p(c(0.0004, 0.0362, 0.1, 0.817, NA, Inf))
+check(identical(fp, c("under 0.001", "0.036", "0.10", "0.82", "", "")),
+      "clim_fmt_p: got '%s'", paste(fp, collapse = "', '"))
+# the layer's own rule, read from climate_card_lines() (R/climate.R), for every finite p
+layer_fmt_p <- local({
+  ex <- Filter(function(e) is.call(e) && identical(e[[1]], as.name("<-")) && identical(e[[2]], as.name("fmt_p")),
+               as.list(body(climate_card_lines))[-1])
+  if (length(ex) == 1L) eval(ex[[1]][[3]]) else NULL
+})
+check(is.function(layer_fmt_p),
+      "climate_card_lines() in R/climate.R no longer defines fmt_p: check the card's p digits and update clim_fmt_p() to match")
+p_grid <- c(0, 0.0004, 0.000999, 0.001, 0.0362, 0.0995, 0.0999, 0.1, 0.1004, 0.817, 1, seq(0.0005, 1, by = 0.0005))
+check(identical(clim_fmt_p(p_grid), vapply(p_grid, layer_fmt_p, "")),
+      "clim_fmt_p() prints p differently from the climate card (fmt_p in climate_card_lines(), R/climate.R)")
+check(any(grepl("clim_fmt_p(links$p_adj[i])", srv, fixed = TRUE)) && !any(grepl("fmt_p <- function", srv, fixed = TRUE)),
+      "server.R's details table must print the corrected p with clim_fmt_p(), the card's digits")
 lp <- label_positions(c(248, 258, 24, 455), c(-3.9, -4.2, -4.2, 23.8))
 check(lp[1] != lp[2] && identical(label_positions(10, 3), "top center"),
       "label_positions puts the years of close points on different sides")
+
+# ---- a tab chosen after a load stays chosen (2026-12-05) ---------------------
+# A load ends with nav_select("tabs", "overview"), which reaches the browser with
+# the rest of that flush. The site's loadDone and the count-up go out from
+# session$onFlushed(), after that flush, so the browser hears "ready" only once
+# the switch to Overview is applied and a tab picked then is not switched back.
+# The hero's count-up no longer marks the site ready on its own. The browser
+# check is scripts/check_tab_after_load.mjs.
+on_session <- function(f, fn) is.call(f) && identical(f[[1]], as.name("$")) && identical(f[[2]], as.name("session")) &&
+  identical(f[[3]], as.name(fn))
+sends <- list()
+walk_srv <- function(e, flushed) {
+  if (!is.call(e)) return(invisible())
+  if (on_session(e[[1]], "sendCustomMessage") && length(e) >= 3L && is.character(e[[2]]) &&
+      e[[2]] %in% c("loadDone", "countUp"))
+    sends[[length(sends) + 1L]] <<- data.frame(msg = e[[2]], site = is.call(e[[3]]) && "site" %in% names(e[[3]]),
+                                               flushed = flushed)
+  inner <- flushed || on_session(e[[1]], "onFlushed")
+  for (i in seq_along(e)[-1L]) if (!identical(e[[i]], quote(expr = ))) walk_srv(e[[i]], inner)
+}
+for (ex in parse("server.R", keep.source = FALSE)) walk_srv(ex, FALSE)
+sends <- do.call(rbind, sends)
+after_flush <- sends$flushed[sends$site | sends$msg == "countUp"]
+check(length(after_flush) >= 2L && all(after_flush) && any(sends$site) && any(sends$msg == "countUp"),
+      "server.R must send the site's loadDone and the count-up from session$onFlushed(), after the flush that switches to Overview")
+js <- readLines("www/app.js", warn = FALSE)
+done_calls <- grep("smtLoadDone(", js, fixed = TRUE, value = TRUE)
+check(length(done_calls) == 2L && sum(grepl("^function smtLoadDone\\(", done_calls)) == 1L &&
+        sum(grepl("addCustomMessageHandler(\"loadDone\"", done_calls, fixed = TRUE)) == 1L,
+      "www/app.js: only the server's loadDone may call smtLoadDone(); the hero count-up must not mark a site ready")
+
+# ---- the per-year charts keep a steadied width (2026-12-05) ------------------
+# sampling_layout() lays out invTrend and envTrend by chart_width(), which moves
+# only on a change of 24 px or more, so a scrollbar's 17 px does not redraw them.
+# Only the steadying observer reads a width from session$clientData.
+width_reads <- grep("clientData", srv, fixed = TRUE, value = TRUE)
+width_reads <- width_reads[!grepl("^\\s*#", width_reads)]
+check(length(width_reads) == 1L && grepl("session$clientData[[input_name]]", width_reads, fixed = TRUE) &&
+        any(grepl("w <- if (!is.null(output_id)) chart_width(output_id) else NULL", srv, fixed = TRUE)),
+      "sampling_layout() must read chart_width(); a raw session$clientData width read redraws a chart on every pixel")
 
 cat("ui-contract fixtures: PASS\n")
