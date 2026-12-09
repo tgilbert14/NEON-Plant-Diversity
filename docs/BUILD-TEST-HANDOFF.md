@@ -4,12 +4,14 @@ This is the release boundary for Plant Diversity. A local success, a green deplo
 
 ## 2026-12-09 19:45 UTC - [Claude] keyboard focus returns to a dialog's opener; the compare picker keeps its name (branch `a11y/dialog-focus`)
 
-- Dialog focus: `www/dialog-focus.js` is the suite's shared block, version 3, copied byte for byte (md5
-  `338865f7e26cdabb3a69d02cb55c52fc`, 3119 bytes), loaded in `ui.R` right after `pincards.js` with the same
-  `asset_url()` cache-buster, after jQuery and Bootstrap. It also puts the page's scroll back after a dialog
-  replaced by a dialog; PD has no dialog that opens from a dialog. The phone session checks it: `ci/phone.mjs` and
-  `ci/README.md` are the suite template (md5 `a6fd7e7ec2cceedafa92476f83a0fb97`, `c436f91815cd881c7283105026b12142`),
-  and `DIALOG_OPENERS` in `ci/app.conf` names `#help` and `#compareBtn`.
+- Dialog focus: `www/dialog-focus.js` is the suite's shared block, version 4, copied byte for byte (md5
+  `8f62d373fa194fc91c31a124a2ef33ed`, 3865 bytes), loaded in `ui.R` right after `pincards.js` with the same
+  `asset_url()` cache-buster, after jQuery and Bootstrap. A click or tap on a chart bar does not count the control
+  that still holds focus as the opener, so closing the Hill profile's dialog no longer scrolls the page away. It also
+  puts the page's scroll back after a dialog replaced by a dialog; PD has no dialog that opens from a dialog. The
+  phone session checks it: `ci/phone.mjs` (template version 2, md5 `e36cabf38645d40ddc859727a9320336`) and
+  `ci/README.md` (md5 `c436f91815cd881c7283105026b12142`) are the suite template, and `DIALOG_OPENERS` in
+  `ci/app.conf` names `#help`, `#compareBtn` and `#climDetailRich`.
 - Compare picker: `selectInput("compareSite2")` in `server.R` takes the label "Site to compare with", with
   Bootstrap's `visually-hidden` class on the `<label>` itself, so Chrome names the combobox on open, after a pick and
   after Backspace (empty in all three on master in Playwright Chromium 151); the dialog's pixels are unchanged at
