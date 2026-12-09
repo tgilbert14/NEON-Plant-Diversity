@@ -2,7 +2,7 @@
 
 This is the release boundary for Plant Diversity. A local success, a green deployment log, and a healthy public app are three different receipts; release requires all three.
 
-## 2026-12-09 19:45 UTC - [Claude] keyboard focus returns to a dialog's opener (branch `a11y/dialog-focus`)
+## 2026-12-09 19:45 UTC - [Claude] keyboard focus returns to a dialog's opener; the compare picker keeps its name (branch `a11y/dialog-focus`)
 
 - Dialog focus: `www/dialog-focus.js` is the suite's shared block, version 3, copied byte for byte (md5
   `338865f7e26cdabb3a69d02cb55c52fc`, 3119 bytes), loaded in `ui.R` right after `pincards.js` with the same
@@ -10,6 +10,10 @@ This is the release boundary for Plant Diversity. A local success, a green deplo
   replaced by a dialog; PD has no dialog that opens from a dialog. The phone session checks it: `ci/phone.mjs` and
   `ci/README.md` are the suite template (md5 `a6fd7e7ec2cceedafa92476f83a0fb97`, `c436f91815cd881c7283105026b12142`),
   and `DIALOG_OPENERS` in `ci/app.conf` names `#help` and `#compareBtn`.
+- Compare picker: `selectInput("compareSite2")` in `server.R` takes the label "Site to compare with", with
+  Bootstrap's `visually-hidden` class on the `<label>` itself, so Chrome names the combobox on open, after a pick and
+  after Backspace (empty in all three on master in Playwright Chromium 151); the dialog's pixels are unchanged at
+  1440 and 390 px. The browser check is `scripts/check_compare_picker_name.mjs`, run against a running app.
 
 ## 2026-12-06 18:43 UTC - [Claude] shared climate layer 2026-12-4, card statistics on one line, the CI template (branch `layer/2026-12-4`)
 

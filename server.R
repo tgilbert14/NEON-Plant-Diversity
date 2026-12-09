@@ -2060,9 +2060,14 @@ server <- function(input, output, session) {
     req(rv$site)
     others <- site_table$site[site_table$site != rv$site]
     ch <- stats::setNames(others, sprintf("%s · %s", others, site_table$name[match(others, site_table$site)]))
+    # The prompt was the picker's only name, and it goes once a site is picked.
+    # The label names it for assistive technology and is not drawn: the title
+    # right above already says what the picker is for.
     showModal(modalDialog(easyClose = TRUE, size = "l",
       title = tagList(bs_icon("layout-split"), sprintf(" Compare %s with…", rv$site)),
-      selectInput("compareSite2", NULL, choices = c("Pick a site to compare…" = "", ch), width = "100%"),
+      htmltools::tagAppendAttributes(
+        selectInput("compareSite2", "Site to compare with", choices = c("Pick a site to compare…" = "", ch), width = "100%"),
+        class = "visually-hidden", .cssSelector = "label"),
       uiOutput("compareOut"),
       footer = modalButton("Close")))
   })
