@@ -2,7 +2,7 @@
 
 import { readFileSync } from "node:fs";
 
-const files = ["www/app.js", "www/pincards.js"];
+const files = ["www/app.js", "www/pincards.js", "www/dialog-focus.js"];
 // Inline JavaScript inside R strings (tags$script(HTML("..."))) can register a
 // handler too, so the R entry points are scanned with an escape-tolerant pattern.
 const inlineFiles = ["ui.R", "server.R", "global.R"];

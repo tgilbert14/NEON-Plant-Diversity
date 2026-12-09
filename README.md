@@ -303,7 +303,7 @@ R/plant_release.R         NEON release pin, DOI, citation and change-log reader
 R/source_receipt.R        the source receipt carried by bundles and exports
 R/site_metadata.R         site names, states and NEON domains
 R/ui_helpers.R            small markup helpers (labels, receipts, notices, scope chips)
-www/                      suite chrome (styles.css, app.js, pincards.js), plant.css, vendored JS, poster art
+www/                      suite chrome (styles.css, app.js, pincards.js, dialog-focus.js), plant.css, vendored JS, poster art
 data/sites/               46 per-site bundles, list(occ, ground, effort, meta)
 data/site_index.rds       national picker index (changes only at a refresh)
 data/site_card_index.rds  site-card headline: mean species per plot and its year (scripts/build_site_card_index.R)

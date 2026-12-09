@@ -349,4 +349,21 @@ check(!is.null(blocks) && sum(blocks$class == "clim-context") == 1L && sum(block
         sum(startsWith(blocks$class, "ec-clim-line")) == 6L,
       "server.R: each ec-clim-line div but the held card's reason, and the \"in context\" paragraph, carry their text through climate_nbsp()")
 
+# ---- keyboard focus returns to the control that opened a dialog (2026-12-09) ----
+# Shiny opens every dialog from the server, so Bootstrap never learns which
+# control opened it, and focus fell to <body> on close. www/dialog-focus.js is
+# the suite's shared block (the same bytes in every app; change it in all of
+# them at once). It does nothing without jQuery, so the page must load it after
+# jQuery and Bootstrap. This check fails on master 3f1ba0c. The browser check is
+# ci/phone.mjs, with the openers in ci/app.conf (DIALOG_OPENERS).
+srcs <- regmatches(full, gregexpr('<script[^>]*src="[^"]+"', full))[[1]]
+srcs <- sub('.*src="([^"?]+).*', "\\1", srcs)
+first_at <- function(pattern) { i <- grep(pattern, srcs); if (length(i)) i[1] else NA_integer_ }
+at_dialog <- first_at("^dialog-focus\\.js$")
+at_jquery <- first_at("^jquery[^/]*/jquery")
+at_bootstrap <- first_at("^bootstrap[^/]*/bootstrap")
+check(file.exists("www/dialog-focus.js") && !is.na(at_dialog) && !is.na(at_jquery) && !is.na(at_bootstrap) &&
+        at_dialog > at_jquery && at_dialog > at_bootstrap,
+      "ui.R must load www/dialog-focus.js (the shared dialog focus block) after jQuery and Bootstrap")
+
 cat("ui-contract fixtures: PASS\n")
