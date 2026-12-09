@@ -349,4 +349,48 @@ check(!is.null(blocks) && sum(blocks$class == "clim-context") == 1L && sum(block
         sum(startsWith(blocks$class, "ec-clim-line")) == 6L,
       "server.R: each ec-clim-line div but the held card's reason, and the \"in context\" paragraph, carry their text through climate_nbsp()")
 
+# ---- keyboard focus returns to the control that opened a dialog (2026-12-09) ----
+# Shiny opens every dialog from the server, so Bootstrap never learns which
+# control opened it, and focus fell to <body> on close. www/dialog-focus.js is
+# the suite's shared block (the same bytes in every app; change it in all of
+# them at once). It does nothing without jQuery, so the page must load it after
+# jQuery and Bootstrap. This check fails on master 3f1ba0c. The browser check is
+# ci/phone.mjs, with the openers in ci/app.conf (DIALOG_OPENERS).
+srcs <- regmatches(full, gregexpr('<script[^>]*src="[^"]+"', full))[[1]]
+srcs <- sub('.*src="([^"?]+).*', "\\1", srcs)
+first_at <- function(pattern) { i <- grep(pattern, srcs); if (length(i)) i[1] else NA_integer_ }
+at_dialog <- first_at("^dialog-focus\\.js$")
+at_jquery <- first_at("^jquery[^/]*/jquery")
+at_bootstrap <- first_at("^bootstrap[^/]*/bootstrap")
+check(file.exists("www/dialog-focus.js") && !is.na(at_dialog) && !is.na(at_jquery) && !is.na(at_bootstrap) &&
+        at_dialog > at_jquery && at_dialog > at_bootstrap,
+      "ui.R must load www/dialog-focus.js (the shared dialog focus block) after jQuery and Bootstrap")
+
+# ---- the compare dialog's site picker keeps its name after a pick (2026-12-09) ----
+# The picker had no label, so its only name was the prompt "Pick a site to
+# compare…", which goes once a site is picked. Its label names it for assistive
+# technology and is not drawn (visually-hidden); selectize points the label at
+# the combobox. The picker is built inside an observer, so the call is read from
+# server.R and rendered here. This check fails on master 3f1ba0c. The browser
+# check, which reads the name Chrome computes, is scripts/check_compare_picker_name.mjs.
+picker_call <- NULL
+find_picker <- function(e, parent = NULL) {
+  if (!is.call(e) || !is.null(picker_call)) return(invisible())
+  if (identical(e[[1]], as.name("selectInput")) && length(e) >= 2L && identical(e[[2]], "compareSite2")) {
+    wrapped <- is.call(parent) && any(grepl("tagAppendAttributes", deparse(parent[[1]]), fixed = TRUE))
+    picker_call <<- if (wrapped) parent else e
+    return(invisible())
+  }
+  for (i in seq_along(e)[-1L]) if (!identical(e[[i]], quote(expr = ))) find_picker(e[[i]], e)
+}
+for (ex in parse("server.R", keep.source = FALSE)) find_picker(ex)
+check(!is.null(picker_call), "server.R: no selectInput(\"compareSite2\", ...) found")
+picker_html <- as.character(eval(picker_call, list(ch = c("JORN, Jornada Experimental Range" = "JORN")), globalenv()))
+picker_label <- regmatches(picker_html, regexpr('<label[^>]*for="compareSite2"[^>]*>[^<]*</label>', picker_html))
+check(length(picker_label) == 1L && grepl(">Site to compare with</label>", picker_label, fixed = TRUE) &&
+        grepl('class="[^"]*\\bvisually-hidden\\b', picker_label, perl = TRUE) &&
+        !grepl("shiny-label-null", picker_label, fixed = TRUE),
+      "server.R: the compare picker (compareSite2) needs the label \"Site to compare with\", visually hidden, so it keeps a name after a site is picked (got %s)",
+      if (length(picker_label)) picker_label else "no label")
+
 cat("ui-contract fixtures: PASS\n")

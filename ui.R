@@ -47,7 +47,8 @@ ui <- bslib::page_fillable(
     tags$link(rel = "stylesheet", href = asset_url("styles.css")),
     tags$link(rel = "stylesheet", href = asset_url("plant.css")),
     tags$script(src = asset_url("app.js")),
-    tags$script(src = asset_url("pincards.js"))
+    tags$script(src = asset_url("pincards.js")),
+    tags$script(src = asset_url("dialog-focus.js"))
   ),
   useShinyjs(),
   tags$a(class = "skip-link", href = "#main-content", "Skip to the explorer"),

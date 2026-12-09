@@ -3556,10 +3556,10 @@
       "checksum": "ef397c9835eefa314cb70e0eb122b214"
     },
     "server.R": {
-      "checksum": "8bdf5eb53cf50a09ffd1a8ced310642e"
+      "checksum": "dcd9ec353b3a502723df0fa22b0ac9dd"
     },
     "ui.R": {
-      "checksum": "db3b1e2e3b292a959a87ff7a722afc89"
+      "checksum": "58c98bf623a88b494963656bc5127040"
     },
     "www/app.js": {
       "checksum": "91767d0773fd13a99449c830e36530c8"
@@ -3570,6 +3570,9 @@
     "www/assets/plant-nested-quadrat-hero-v1.jpg": {
       "checksum": "4b38a83fbe783bd503e8221b74ca530f"
     },
+    "www/dialog-focus.js": {
+      "checksum": "8f62d373fa194fc91c31a124a2ef33ed"
+    },
     "www/pincards.js": {
       "checksum": "32ef730a81b0704040c5a39de0447b92"
     },
@@ -3577,7 +3580,7 @@
       "checksum": "95c2ddd01c3373e14220854068df7520"
     },
     "www/runtime-receipt.txt": {
-      "checksum": "d21b4fded0e6cc7015904a0d9bf4c018"
+      "checksum": "9f83b713998068c5291bac41036b6a7c"
     },
     "www/styles.css": {
       "checksum": "099c23dfde6b2b6aff8a0219669acda5"

@@ -2,6 +2,21 @@
 
 This is the release boundary for Plant Diversity. A local success, a green deployment log, and a healthy public app are three different receipts; release requires all three.
 
+## 2026-12-09 19:45 UTC - [Claude] keyboard focus returns to a dialog's opener; the compare picker keeps its name (branch `a11y/dialog-focus`)
+
+- Dialog focus: `www/dialog-focus.js` is the suite's shared block, version 4, copied byte for byte (md5
+  `8f62d373fa194fc91c31a124a2ef33ed`, 3865 bytes), loaded in `ui.R` right after `pincards.js` with the same
+  `asset_url()` cache-buster, after jQuery and Bootstrap. A click or tap on a chart bar does not count the control
+  that still holds focus as the opener, so closing the Hill profile's dialog no longer scrolls the page away. It also
+  puts the page's scroll back after a dialog replaced by a dialog; PD has no dialog that opens from a dialog. The
+  phone session checks it: `ci/phone.mjs` (template version 2, md5 `e36cabf38645d40ddc859727a9320336`) and
+  `ci/README.md` (md5 `c436f91815cd881c7283105026b12142`) are the suite template, and `DIALOG_OPENERS` in
+  `ci/app.conf` names `#help`, `#compareBtn` and `#climDetailRich`.
+- Compare picker: `selectInput("compareSite2")` in `server.R` takes the label "Site to compare with", with
+  Bootstrap's `visually-hidden` class on the `<label>` itself, so Chrome names the combobox on open, after a pick and
+  after Backspace (empty in all three on master in Playwright Chromium 151); the dialog's pixels are unchanged at
+  1440 and 390 px. The browser check is `scripts/check_compare_picker_name.mjs`, run against a running app.
+
 ## 2026-12-06 18:43 UTC - [Claude] shared climate layer 2026-12-4, card statistics on one line, the CI template (branch `layer/2026-12-4`)
 
 - Scope: from master `b505b80`. `R/climate.R`, `data/driver_priors.csv` and `scripts/test_climate.R` copied from the
