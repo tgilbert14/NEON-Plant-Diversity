@@ -3109,7 +3109,7 @@
       "checksum": "c1a6884b3cc0c0dd8962b90faf3f3177"
     },
     "data/annual_signals.rds": {
-      "checksum": "5b34f20e56fa3ec29c898855c8239a8a"
+      "checksum": "aab2af97a5c43b95322f60a16b907d87"
     },
     "data/authority/plants_lookup.rds": {
       "checksum": "fbb14f8d1c160413c5c2b8fbf7c910d2"
@@ -3520,13 +3520,13 @@
       "checksum": "865463b2d62ffa7bef67232a9b527bb9"
     },
     "global.R": {
-      "checksum": "6ffa16c0312be5994c81ed43d6f5c465"
+      "checksum": "066c063b6d9cf2a5d2be6887a658f87b"
     },
     "R/climate.R": {
-      "checksum": "e30e92d58be7e82d2385a4f0835c29c4"
+      "checksum": "846fe21e1f6d1747f0d8a24e6c3075b3"
     },
     "R/env_helpers.R": {
-      "checksum": "4a6a43fa0672a9a1059dfc5a432b10e1"
+      "checksum": "f704f247b13098433d89c6a653c15bdb"
     },
     "R/expected_qc.R": {
       "checksum": "bb99b4479510e194dec9a1db1e2f37b8"
@@ -3535,13 +3535,13 @@
       "checksum": "56c75073866c30584c252a439843e602"
     },
     "R/plant_helpers.R": {
-      "checksum": "65ce7fe2992c9b62f9f0e231ab914d47"
+      "checksum": "13b6478156d94a679b394b52d5beb783"
     },
     "R/plant_release.R": {
       "checksum": "2dc42859bc9d127c81cdb03364b426c6"
     },
     "R/report_pdf.R": {
-      "checksum": "875c01da92165227a34126ee5a68d700"
+      "checksum": "055fad62315a9bcde37eea87e7717485"
     },
     "R/sampling_notes.R": {
       "checksum": "2527573dde0ac451d82c388081ebfdc4"
@@ -3556,10 +3556,10 @@
       "checksum": "ef397c9835eefa314cb70e0eb122b214"
     },
     "server.R": {
-      "checksum": "dcd9ec353b3a502723df0fa22b0ac9dd"
+      "checksum": "64822b9bd7f1b7bfa5d6ba71b5b2a9ec"
     },
     "ui.R": {
-      "checksum": "58c98bf623a88b494963656bc5127040"
+      "checksum": "cef590136b90dbca43f9c69fd729c352"
     },
     "www/app.js": {
       "checksum": "91767d0773fd13a99449c830e36530c8"
@@ -3580,7 +3580,7 @@
       "checksum": "95c2ddd01c3373e14220854068df7520"
     },
     "www/runtime-receipt.txt": {
-      "checksum": "9f83b713998068c5291bac41036b6a7c"
+      "checksum": "b5d7c72e744b284709d11827e76f1d98"
     },
     "www/styles.css": {
       "checksum": "099c23dfde6b2b6aff8a0219669acda5"

@@ -29,6 +29,11 @@ source("R/plant_helpers.R")
 source("R/expected_qc.R")
 source("R/sampling_notes.R")
 source("scripts/plant_oracle.R")
+source("R/climate.R")
+# The climate layer's site settings decide which survey each yearly series uses
+# (annual_survey_rule(): the late-summer survey at monsoon-desert sites).
+annual_settings <- tryCatch(annual_site_settings(climate_load("data/climate.rds", priors = NULL)),
+                            error = function(e) NULL)
 EXPECTED_SITES <- sort(as.character(neon_sites$site))
 EXPECTED_R_PLATFORM <- "4.5.2"
 EXPECTED_REPOSITORY <-
@@ -245,7 +250,7 @@ thin_now <- list()
 for (site in names(bundles)) {
   occ <- bundles[[site]]$occ
   if (!is.data.frame(occ) || !nrow(occ) || !all(c("plotID", "year", "scale") %in% names(occ))) next
-  pm <- tryCatch(annual_plant_metrics(occ, ground = bundles[[site]]$ground),
+  pm <- tryCatch(annual_metrics_for(bundles[[site]], if (length(annual_settings)) unname(annual_settings[site]) else NA_character_),
                  error = function(error) error)
   if (inherits(pm, "error")) {
     note(sprintf("%s annual metrics failed: %s", site, conditionMessage(pm)))
@@ -678,10 +683,12 @@ if (!is.null(annual_signals)) {
     if (!is.null(source_status) &&
         !identical(attr(annual_signals, "release", exact = TRUE), source_status$neon_release))
       note("data/annual_signals.rds release differs from the resolved source family")
-    if (length(annual_pm) == length(EXPECTED_SITES)) {
+    if (!length(annual_settings) || !all(EXPECTED_SITES %in% names(annual_settings)))
+      note("data/climate.rds gives no setting for every site; the settings decide which survey each yearly series uses")
+    if (length(annual_pm) == length(EXPECTED_SITES) && length(annual_settings)) {
       rebuilt <- plant_annual_signals_feed(bundles[EXPECTED_SITES],
                                            release = attr(annual_signals, "release", exact = TRUE),
-                                           pm = annual_pm)
+                                           settings = annual_settings, pm = annual_pm)
       if (!isTRUE(all.equal(annual_signals, rebuilt, tolerance = 1e-6)))
         note("data/annual_signals.rds differs from plant_annual_signals_feed() on the current bundles (run scripts/build_annual_signals.R)")
     }

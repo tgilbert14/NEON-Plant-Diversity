@@ -1,6 +1,6 @@
 # Project status
 
-Last updated 2026-12-05.
+Last updated 2026-12-15.
 
 ## Current state
 
@@ -89,6 +89,14 @@ Last updated 2026-12-05.
   per-visit effort table and the feed's survey month, which lets the climate
   card at SRER and JORN show a suggestive result for the first time. The review
   surfaces are on `review/2026-12-candidate`.
+- Draft pull request #42 (2026-12-15): the shared climate layer 2026-12-15, and
+  the late-summer survey for every yearly series at the monsoon-desert sites
+  (JORN, SRER), chosen by survey month, one visit per plot-year. JORN's
+  suggestive winter-rain result belonged to the spring survey with an August
+  2015 year in it; at its late-summer survey the card finds no clear link
+  (r = +0.37, 8 years, p = 0.35). SRER gains 2024 (18 plots) and stays
+  suggestive (r = +0.78, 9 years, p = 0.013). The feed moves only at JORN and
+  SRER.
 
 ## Deliberately deferred
 

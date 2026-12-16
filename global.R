@@ -108,6 +108,11 @@ source("R/climate.R",       local = FALSE)   # suite copy: climate setting, stat
 CLIM <- tryCatch(climate_load("data/climate.rds"), error = function(e) NULL)
 CLIM_FEED <- tryCatch(readRDS("data/annual_signals.rds"), error = function(e) NULL)
 CLIM_SURVEY_MONTH <- attr(CLIM_FEED, "survey_month", exact = TRUE)
+# The climate layer's setting of every site decides which survey the yearly
+# series use (annual_survey_rule(): the late-summer survey at monsoon-desert
+# sites). Read without the driver table, so a failed table never moves a series.
+ANNUAL_SETTINGS <- tryCatch(annual_site_settings(climate_load("data/climate.rds", priors = NULL)),
+                            error = function(e) NULL)
 # The other season shown one click away, never on the main card.
 CLIM_EXPLORE <- c(precip_gs = 0L)
 

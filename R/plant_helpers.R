@@ -406,6 +406,109 @@ annual_bout_line <- function(fixed_bout, n_bouts) {
 }
 
 # ---------------------------------------------------------------------------
+# annual_survey_rule(): which survey every yearly series uses at a site, and
+# the ONE selection step.  annual_plant_metrics() takes its result and keeps
+# one visit per plot-year; the feed, the climate card, the trends, the effort
+# table, the PDF, the exports and the notes all read that one table, so no
+# surface picks visits on its own or merges two visits of a plot-year.
+#
+# The 2026-12-15 ruling: at monsoon-desert sites (the climate layer's own
+# setting, never a list of site codes) every yearly series uses the late-summer
+# survey, after the main rain season.  A visit, a plot-year-bout with 1 m^2
+# occurrence rows, belongs to a season by its survey month in the bundle's
+# effort table: January to June spring, July to December late summer.  Bout
+# number is not season (JORN's bout 1 visits in 2014 and 2015 were made in
+# August).  A plot-year with two late-summer visits keeps the one with the
+# season's usual bout number, the bout with the most late-summer plot-years
+# (tie: the later bout); a plot-year with no late-summer visit is left out.
+# Everywhere else the fixed bout stays (annual_fixed_bout(); OAES keeps bout 2).
+# A monsoon-desert bundle without the effort table keeps the fixed bout and
+# says so (fallback = TRUE).  `setting` is climate_setting(CLIM, site)$setting.
+# ---------------------------------------------------------------------------
+ANNUAL_LATE_SUMMER_SETTINGS <- "monsoon_desert"
+ANNUAL_LATE_SUMMER_MONTHS <- 7:12
+ANNUAL_LATE_SUMMER_LINE <- paste(
+  "At monsoon-desert sites this series uses the late-summer survey, after the main rain season.",
+  "The rule was set on 2026-12-15, after both seasons had been viewed.")
+
+annual_survey_rule <- function(occ, effort = NULL, setting = NA_character_) {
+  fixed <- list(kind = "fixed_bout", bout = annual_fixed_bout(occ), visits = NULL, fallback = FALSE)
+  if (is.null(setting) || length(setting) != 1L || is.na(setting) ||
+      !(setting %in% ANNUAL_LATE_SUMMER_SETTINGS)) return(fixed)
+  if (!is.data.frame(effort) || !nrow(effort) ||
+      !all(c("year", "bout", "plotID", "scale", "end_month") %in% names(effort)) ||
+      is.null(occ) || !nrow(occ) || !all(c("plotID", "year", "bout", "scale") %in% names(occ))) {
+    fixed$fallback <- TRUE
+    return(fixed)
+  }
+  key <- .bout_key(occ$bout)
+  ok <- .scale_num(occ$scale) %in% 1 & !is.na(occ$plotID) & !is.na(occ$year) & !is.na(key)
+  v <- unique(data.frame(plotID = as.character(occ$plotID[ok]), year = as.integer(occ$year[ok]),
+                         bout = key[ok], stringsAsFactors = FALSE))
+  e <- effort[.scale_num(effort$scale) %in% 1 & !is.na(effort$end_month), , drop = FALSE]
+  month <- suppressWarnings(as.integer(substr(e$end_month, 6L, 7L)))
+  v$month <- month[match(paste(v$plotID, v$year, v$bout, sep = "\r"),
+                         paste(as.character(e$plotID), as.integer(e$year), .bout_key(e$bout), sep = "\r"))]
+  late <- v[v$month %in% ANNUAL_LATE_SUMMER_MONTHS, , drop = FALSE]
+  usual <- NA_character_
+  if (nrow(late)) {
+    n <- table(late$bout)
+    vals <- names(n)
+    nums <- suppressWarnings(as.numeric(vals))
+    rank <- if (all(is.finite(nums))) rank(nums) else match(vals, sort(vals, method = "radix"))
+    usual <- vals[order(-as.integer(n), -rank)][1L]
+    bn <- suppressWarnings(as.numeric(late$bout))
+    later <- if (all(is.finite(bn))) -bn else -xtfrm(late$bout)
+    late <- late[order(late$plotID, late$year, late$bout != usual, later, method = "radix"), , drop = FALSE]
+    late <- late[!duplicated(late[, c("plotID", "year")]), , drop = FALSE]
+  }
+  rownames(late) <- NULL
+  list(kind = "late_summer", bout = usual, visits = late, fallback = FALSE)
+}
+
+# The selection for one site bundle, list(occ, ground, effort): the call the
+# feed, scripts/verify_bundle.R and the app make.
+annual_metrics_for <- function(bundle, setting = NA_character_) {
+  rule <- annual_survey_rule(bundle$occ, bundle$effort, setting)
+  annual_plant_metrics(bundle$occ, ground = bundle$ground, rule = rule)
+}
+
+# The climate layer's setting of every site, named by site.
+annual_site_settings <- function(clim) {
+  s <- clim$settings
+  stats::setNames(as.character(s$setting), as.character(s$site))
+}
+
+# The rule of a yearly table (pm, effort table, series or trend) and its words.
+annual_rule <- function(x) {
+  r <- attr(x, "annual_rule", exact = TRUE)
+  if (is.list(r)) return(r)
+  list(kind = "fixed_bout", bout = attr(x, "fixed_bout", exact = TRUE) %||% NA_character_,
+       visits = NULL, fallback = FALSE)
+}
+annual_is_late_summer <- function(x) identical(annual_rule(x)$kind, "late_summer")
+# "late-summer survey only" or "bout 2 only" after a plot count; NULL where the
+# site has one bout or names none.
+annual_rule_clause <- function(x) {
+  r <- annual_rule(x)
+  if (identical(r$kind, "late_summer")) return("late-summer survey only")
+  nb <- attr(x, "n_bouts", exact = TRUE)
+  if (is.null(r$bout) || is.na(r$bout) || is.null(nb) || is.na(nb) || nb < 2L) NULL else
+    sprintf("bout %s only", r$bout)
+}
+# The sentence beside a yearly series where the rule needs saying: the
+# late-summer line at monsoon-desert sites, the fallback where a bundle has no
+# survey months; "" elsewhere.
+annual_rule_note <- function(x) {
+  r <- annual_rule(x)
+  if (identical(r$kind, "late_summer")) return(ANNUAL_LATE_SUMMER_LINE)
+  if (isTRUE(r$fallback) && !is.null(r$bout) && !is.na(r$bout))
+    return(sprintf("This bundle has no survey months, so this series uses bout %s in every year, not the late-summer survey.",
+                   r$bout))
+  ""
+}
+
+# ---------------------------------------------------------------------------
 # snapshot_by_plot_year(): keep one deterministic bout for each plot-year.
 #
 # Bout is part of the sampling event.  Pooling spring and monsoon bouts makes a
@@ -417,7 +520,7 @@ annual_bout_line <- function(fixed_bout, n_bouts) {
 # without it is dropped and listed in attr "bout_dropped".  The attached support
 # table is an audit trail, not an input to the estimators.
 # ---------------------------------------------------------------------------
-snapshot_by_plot_year <- function(occ, years = NULL, bout = NULL) {
+snapshot_by_plot_year <- function(occ, years = NULL, bout = NULL, visits = NULL) {
   if (is.null(occ) || !nrow(occ)) return(occ)
   needed <- c("plotID", "year")
   if (!all(needed %in% names(occ)))
@@ -426,8 +529,15 @@ snapshot_by_plot_year <- function(occ, years = NULL, bout = NULL) {
   d <- occ
   if (!is.null(years)) d <- d[d$year %in% years, , drop = FALSE]
   if (!nrow(d)) return(d)
-  fixed <- !is.null(bout) && length(bout) == 1L && !is.na(bout)
-  fixed_key <- if (fixed) .bout_key(bout) else NA_character_
+  # `visits` (annual_survey_rule()): one (plotID, year, bout) per plot-year; a
+  # plot-year keeps that bout's rows only, and one without a row there is dropped.
+  by_visit <- is.data.frame(visits)
+  if (by_visit && anyDuplicated(visits[, c("plotID", "year")]))
+    stop("snapshot_by_plot_year(): `visits` names two visits for one plot-year", call. = FALSE)
+  visit_key <- if (by_visit) stats::setNames(.bout_key(visits$bout),
+                                             paste(as.character(visits$plotID), as.integer(visits$year), sep = "\r")) else NULL
+  fixed <- by_visit || (!is.null(bout) && length(bout) == 1L && !is.na(bout))
+  fixed_key <- if (fixed && !by_visit) .bout_key(bout) else NA_character_
   row_key <- if (fixed && "bout" %in% names(d)) .bout_key(d$bout) else NULL
 
   # A text key deliberately retains NA years as their own auditable group.
@@ -444,7 +554,8 @@ snapshot_by_plot_year <- function(occ, years = NULL, bout = NULL) {
     usable <- !is.na(b) & nzchar(trimws(b))
     selected <- NA_character_
     if (fixed) {
-      hit <- !is.null(row_key) & !is.na(row_key[ix]) & row_key[ix] == fixed_key
+      want <- if (by_visit) unname(visit_key[names(groups)[i]]) else fixed_key
+      hit <- !is.null(row_key) & !is.na(want) & !is.na(row_key[ix]) & row_key[ix] == want
       if (!any(hit)) {
         dropped[[i]] <- data.frame(
           plotID = as.character(d$plotID[ix[1]]), year = d$year[ix[1]],
@@ -453,7 +564,7 @@ snapshot_by_plot_year <- function(occ, years = NULL, bout = NULL) {
         next
       }
       keep[ix[hit]] <- TRUE
-      selected <- fixed_key
+      selected <- want
     } else if (any(usable)) {
       vals <- unique(trimws(b[usable]))
       nums <- suppressWarnings(as.numeric(vals))
@@ -691,8 +802,12 @@ plot_summary <- function(grain, cover = NULL, year = NULL) {
   u[!duplicated(u), , drop = FALSE]
 }
 
-annual_plant_metrics <- function(occ, ground = NULL, bout = annual_fixed_bout(occ)) {
-  py <- snapshot_by_plot_year(occ, bout = bout)
+annual_plant_metrics <- function(occ, ground = NULL, bout = annual_fixed_bout(occ), rule = NULL) {
+  # `rule` (annual_survey_rule()) decides which visit each plot-year keeps; with
+  # none, the fixed bout `bout`, as before 2026-12-15.
+  late <- is.list(rule) && identical(rule$kind, "late_summer")
+  if (is.list(rule) && !late) bout <- rule$bout
+  py <- if (late) snapshot_by_plot_year(occ, visits = rule$visits) else snapshot_by_plot_year(occ, bout = bout)
   if (is.null(py) || !nrow(py)) return(NULL)
   n_bouts <- if ("bout" %in% names(occ)) {
     k <- .bout_key(occ$bout[.scale_num(occ$scale) %in% 1]); length(unique(k[!is.na(k)]))
@@ -762,13 +877,16 @@ annual_plant_metrics <- function(occ, ground = NULL, bout = annual_fixed_bout(oc
   if (is.null(out) || !nrow(out)) return(NULL)
   rownames(out) <- NULL
   attr(out, "estimand") <- paste(
-    "plot-year response after one fixed bout per site (annual_fixed_bout());",
+    if (late) "plot-year response after one late-summer visit per plot-year (annual_survey_rule());" else
+      "plot-year response after one fixed bout per site (annual_fixed_bout());",
     "richness, n_native and n_introduced are mean 1 m^2 subplot richness per plot",
     "(the annually surveyed grain), cover is the 1 m^2 relative cover index over the",
     "selected bout's sampled 1 m^2 units (occurrence rows of any rank plus ground cover)")
-  attr(out, "fixed_bout") <- if (is.null(bout) || !length(bout) || is.na(bout)) NA_character_ else .bout_key(bout)
+  attr(out, "fixed_bout") <- if (late || is.null(bout) || !length(bout) || is.na(bout)) NA_character_ else .bout_key(bout)
   attr(out, "n_bouts") <- as.integer(n_bouts)
   attr(out, "bout_dropped") <- attr(py, "bout_dropped", exact = TRUE)
+  attr(out, "annual_rule") <- if (is.list(rule)) rule else
+    list(kind = "fixed_bout", bout = attr(out, "fixed_bout"), visits = NULL, fallback = FALSE)
   out
 }
 
@@ -807,6 +925,7 @@ annual_plot_effort <- function(pm, min_plots = ANNUAL_MIN_PLOTS) {
   attr(out, "median_plots") <- med
   attr(out, "fixed_bout") <- attr(pm, "fixed_bout", exact = TRUE) %||% NA_character_
   attr(out, "n_bouts") <- attr(pm, "n_bouts", exact = TRUE) %||% NA_integer_
+  attr(out, "annual_rule") <- annual_rule(pm)
   out
 }
 
@@ -861,6 +980,7 @@ balanced_plant_metric_series <- function(occ, metric = "richness", ground = NULL
   attr(out, "floor") <- attr(eff, "floor", exact = TRUE)
   attr(out, "fixed_bout") <- attr(eff, "fixed_bout", exact = TRUE)
   attr(out, "n_bouts") <- attr(eff, "n_bouts", exact = TRUE)
+  attr(out, "annual_rule") <- annual_rule(eff)
   attr(out, "unavailable") <- if (unavailable) ANNUAL_UNAVAILABLE_TXT else NULL
   out
 }
@@ -900,7 +1020,8 @@ site_effort_table <- function(occ, ground = NULL, pm = NULL) {
   thin <- if (!is.null(eff)) eff$thin[i] else rep(NA, length(yrs))
   note <- if (!is.null(eff)) eff$note[i] else rep(NA_character_, length(yrs))
   missing_bout <- is.na(i)
-  note[missing_bout] <- if (!is.na(fb))
+  note[missing_bout] <- if (!is.null(eff) && annual_is_late_summer(eff))
+    sprintf("%s: no late-summer survey; not in the trend panel.", yrs[missing_bout]) else if (!is.na(fb))
     sprintf("%s: no bout %s survey; not in the trend panel.", yrs[missing_bout], fb) else
     sprintf("%s: no 1 m² survey; not in the trend panel.", yrs[missing_bout])
   out <- data.frame(
@@ -914,6 +1035,7 @@ site_effort_table <- function(occ, ground = NULL, pm = NULL) {
   attr(out, "median_plots") <- if (!is.null(eff)) attr(eff, "median_plots", exact = TRUE) else NA_real_
   attr(out, "fixed_bout") <- fb
   attr(out, "n_bouts") <- if (!is.null(eff)) attr(eff, "n_bouts", exact = TRUE) else NA_integer_
+  attr(out, "annual_rule") <- if (!is.null(eff)) annual_rule(eff) else annual_rule(pm)
   out
 }
 
@@ -1079,7 +1201,7 @@ native_trend <- function(occ, ground = NULL, pm = NULL) {
                                 "n_plots", "n_sampling_units", "selected_bouts",
                                 "in_panel", "note")]
   rownames(res) <- NULL
-  for (a in c("panel_plotIDs", "effort", "floor", "fixed_bout", "n_bouts", "unavailable"))
+  for (a in c("panel_plotIDs", "effort", "floor", "fixed_bout", "n_bouts", "annual_rule", "unavailable"))
     attr(res, a) <- attr(pct, a, exact = TRUE)
   res
 }
@@ -1153,13 +1275,15 @@ ANNUAL_SIGNAL_UNITS <- c(
 ANNUAL_SIGNAL_DEFINITIONS <- c(
   plant_richness_m2 = paste(
     "Mean number of plant species per 1 m² quadrat, averaged within each plot and then",
-    "over every plot NEON surveyed that year in the site's fixed bout."),
+    "over every plot NEON surveyed that year in the site's fixed bout, or at monsoon-desert",
+    "sites in the late-summer survey (July to December)."),
   plant_intro_pct = paste(
     "Introduced species' share of summed 1 m² relative cover, as a mean per plot over",
     "the same plots and quadrats."))
 ANNUAL_SIGNALS_THIN_RULE <- paste(
   "A site-year is thin when NEON surveyed fewer than max(5, half the site's median plots",
-  "per year) plots in the site's fixed bout, the bout with the most plot-years at that site.")
+  "per year) plots in the site's fixed bout, the bout with the most plot-years at that site,",
+  "or at monsoon-desert sites in the late-summer survey (July to December).")
 
 plant_annual_signals <- function(site, occ, ground = NULL, pm = NULL) {
   empty <- data.frame(site = character(), year = integer(), signal = character(),
@@ -1171,7 +1295,10 @@ plant_annual_signals <- function(site, occ, ground = NULL, pm = NULL) {
   if (is.null(eff) || !nrow(eff)) return(empty)
   fb <- attr(eff, "fixed_bout", exact = TRUE)
   nb <- attr(eff, "n_bouts", exact = TRUE) %||% 0L
-  bout_txt <- if (is.na(fb)) "bout not recorded" else if (nb >= 2L)
+  rule <- annual_rule(eff)
+  bout_txt <- if (identical(rule$kind, "late_summer")) "late-summer survey only (July to December)" else
+    if (is.na(fb)) "bout not recorded" else if (isTRUE(rule$fallback))
+    sprintf("bout %s only (this bundle has no survey months)", fb) else if (nb >= 2L)
     sprintf("bout %s only (NEON surveys this site twice in some years)", fb) else sprintf("bout %s", fb)
   floor_plots <- attr(eff, "floor", exact = TRUE)
   rows <- list()
@@ -1202,12 +1329,22 @@ plant_annual_signals <- function(site, occ, ground = NULL, pm = NULL) {
   out
 }
 
-# The usual calendar month of a site's fixed-bout survey: the most common end
-# month of its 1 m^2 plot visits (ties -> the earlier month), from the bundle's
-# per-visit `effort` table, which the producer writes from the 2026-12 refresh
-# on.  NA_integer_ for a bundle without that table: the occurrence rows carry
-# a year and a bout number but no date.
-plant_survey_month <- function(bundle, bout = annual_fixed_bout(bundle$occ)) {
+# The usual calendar month of the survey a site's yearly series uses: the most
+# common end month of its 1 m^2 plot visits (ties -> the earlier month), from
+# the bundle's per-visit `effort` table, which the producer writes from the
+# 2026-12 refresh on.  With `rule` (annual_survey_rule()) at a late-summer
+# site, the visits the series keeps, one per plot-year.  NA_integer_ for a
+# bundle without that table: the occurrence rows carry a year and a bout number
+# but no date.
+plant_survey_month <- function(bundle, bout = annual_fixed_bout(bundle$occ), rule = NULL) {
+  if (is.list(rule) && identical(rule$kind, "late_summer")) {
+    m <- rule$visits$month
+    m <- m[!is.na(m)]
+    if (!length(m)) return(NA_integer_)
+    tab <- table(m)
+    return(as.integer(names(tab)[which.max(tab)]))
+  }
+  if (is.list(rule)) bout <- rule$bout
   e <- bundle$effort
   if (!is.data.frame(e) || !nrow(e) || is.null(bout) || is.na(bout) ||
       !all(c("bout", "scale", "end_month", "n_subplots", "n_subplots_impractical") %in% names(e)))
@@ -1222,11 +1359,19 @@ plant_survey_month <- function(bundle, bout = annual_fixed_bout(bundle$occ)) {
 }
 
 # The whole feed from a named list of site bundles: rows ordered by site, year
-# and signal, and the contract's attributes (no build date or time).
-plant_annual_signals_feed <- function(bundles, release, pm = NULL) {
+# and signal, and the contract's attributes (no build date or time).  `settings`
+# is annual_site_settings() of the climate layer: it decides which survey each
+# site's series uses (annual_survey_rule()), so the feed cannot be built without it.
+plant_annual_signals_feed <- function(bundles, release, settings, pm = NULL) {
+  if (missing(settings) || is.null(settings) || is.null(names(settings)))
+    stop("plant_annual_signals_feed() needs the climate layer's site settings (annual_site_settings())", call. = FALSE)
   sites <- sort(names(bundles), method = "radix")
+  rules <- stats::setNames(lapply(sites, function(site)
+    annual_survey_rule(bundles[[site]]$occ, bundles[[site]]$effort, unname(settings[site]))), sites)
   rows <- lapply(sites, function(site)
-    plant_annual_signals(site, bundles[[site]]$occ, bundles[[site]]$ground, pm = pm[[site]]))
+    plant_annual_signals(site, bundles[[site]]$occ, bundles[[site]]$ground,
+                         pm = pm[[site]] %||% annual_plant_metrics(bundles[[site]]$occ, ground = bundles[[site]]$ground,
+                                                                    rule = rules[[site]])))
   feed <- do.call(rbind, rows)
   feed <- feed[order(feed$site, feed$year, feed$signal, method = "radix"), , drop = FALSE]
   rownames(feed) <- NULL
@@ -1238,7 +1383,7 @@ plant_annual_signals_feed <- function(bundles, release, pm = NULL) {
   attr(feed, "thin_rule") <- ANNUAL_SIGNALS_THIN_RULE
   attr(feed, "signals") <- ANNUAL_SIGNAL_DEFINITIONS
   attr(feed, "survey_month") <- stats::setNames(
-    vapply(sites, function(site) plant_survey_month(bundles[[site]]), integer(1)), sites)
+    vapply(sites, function(site) plant_survey_month(bundles[[site]], rule = rules[[site]]), integer(1)), sites)
   feed
 }
 
@@ -1700,11 +1845,11 @@ short_plot <- function(p) sub("^[A-Z]{4}_", "", as.character(p))
   source_label         = "NEON change-log entry or bundle measurement behind the note",
   source_url           = "link to the NEON product page that carries the change log; blank for a bundle measurement",
   # sampling_effort.csv (site_effort_table(), one row per survey year)
-  plots_surveyed_1m2   = "plots with a 1 m^2 record in the site's fixed bout that year",
+  plots_surveyed_1m2   = "plots with a 1 m^2 record that year in the survey the site's yearly series uses (its fixed bout, or the late-summer survey at monsoon-desert sites)",
   plots_all_grains     = "plots with 1, 10 and 100 m^2 rows in the year's best full-grain bout",
   in_trend             = "TRUE when the year passes the effort floor and enters the annual trends",
   effort_note          = "why a year is left out of the annual trends; blank when it is in",
-  fixed_bout           = "the one NEON bout every annual series at this site uses (the bout with the most plot-years)",
+  fixed_bout           = "the one NEON bout every annual series at this site uses (the bout with the most plot-years); NA at monsoon-desert sites, where every annual series uses the late-summer survey (July to December) instead",
   floor_plots          = "the effort floor: max(5, half the site's median plots per year)")
 
 .plant_col_units <- function(cols) {
@@ -1773,7 +1918,7 @@ short_plot <- function(p) sub("^[A-Z]{4}_", "", as.character(p))
   out[cols %in% c("end")] <- "Blank means the change persists to the end of the record."
   out[cols %in% c("source_url")] <- "Blank means the note is a measurement of the bundle, with no NEON change-log entry."
   out[cols %in% c("effort_note")] <- "Blank means the year passes the effort floor and is in the annual trends."
-  out[cols %in% c("fixed_bout")] <- "NA means the site's records name no bout."
+  out[cols %in% c("fixed_bout")] <- "NA means the site's records name no bout, or the site is a monsoon-desert site whose annual series use the late-summer survey."
   unname(out)
 }
 
@@ -1791,7 +1936,7 @@ short_plot <- function(p) sub("^[A-Z]{4}_", "", as.character(p))
   out[cols %in% c("n_units", "pct_quadrats_recorded", "layer")] <-
     "abiotic ground cover over the cover event's sampled 1 m^2 units (structural zero); overstory is a canopy layer, not a ground class."
   out[cols %in% c("n_sampling_units", "selected_bouts", "plots_in_panel", "quadrats_1m2")] <-
-    "support of an annual value: the site's fixed bout, years above the effort floor, the recurrent plot panel."
+    "support of an annual value: the site's fixed bout (the late-summer survey at monsoon-desert sites), years above the effort floor, the recurrent plot panel."
   out[cols %in% c("plots_surveyed_1m2", "plots_all_grains", "in_trend", "effort_note",
                   "fixed_bout", "floor_plots")] <-
     "sampling effort at the site in one survey year, measured from the bundled records."
@@ -1800,7 +1945,7 @@ short_plot <- function(p) sub("^[A-Z]{4}_", "", as.character(p))
   out[cols %in% c("flag", "level", "usda_nativity", "quadrat_cover_sum_pct", "n_records", "covers")] <-
     "one QC flag row: a record to verify, not a record known to be wrong."
   out[cols %in% c("mean_richness_1m2")] <-
-    "mean over a plot's recorded 1 m^2 quadrats in the site's fixed bout."
+    "mean over a plot's recorded 1 m^2 quadrats in the site's fixed bout (the late-summer survey at monsoon-desert sites)."
   out[cols %in% c("grain_event", "cover_event", "status")] <-
     "label describing which site event or applicability rule produced the row; not an ecological estimand."
   out[cols %in% c("plots_with_cover")] <-

@@ -6,7 +6,7 @@
 # ===========================================================================
 
 build_diversity_report <- function(file, occ, ground = NULL, label = "site", expected = NULL,
-                                   release = NULL, doi = NULL, site = NULL) {
+                                   release = NULL, doi = NULL, site = NULL, pm = NULL) {
   if (is.null(release) && exists("PLANT_SOURCE_STATUS")) release <- PLANT_SOURCE_STATUS$neon_release
   release <- if (is.null(release) || !length(release) || is.na(release[1]) || !nzchar(release[1])) NA_character_ else as.character(release[1])
   if (is.null(doi) && !is.na(release) && exists("plant_release_doi", mode = "function")) doi <- plant_release_doi(release)
@@ -120,18 +120,19 @@ build_diversity_report <- function(file, occ, ground = NULL, label = "site", exp
   } else graphics::text(3, 25, "No NRCS reference list bundled for this site.", col = P$muted, cex = 0.7, adj = 0)
 
   # ---- how this site was sampled (SAMPLING_NOTES + the effort table) -----
-  # The plots NEON surveyed each year in the fixed bout, the years below the
-  # effort floor, and the site's dated notes with their NEON source.
+  # The plots NEON surveyed each year in the survey the yearly series use (`pm`,
+  # the app's annual_pm(): the fixed bout, or the late-summer survey at
+  # monsoon-desert sites), the years below the effort floor, and the site's
+  # dated notes with their NEON source.
   site <- if (!is.null(site) && length(site) && !is.na(site[1]) && nzchar(site[1])) as.character(site[1]) else
     ok(site_of_occ(occ)) %||% ""
-  et <- ok(site_effort_table(occ, ground))
+  et <- ok(site_effort_table(occ, ground, pm = pm))
   notes <- ok(sampling_notes_for(site))
   graphics::text(3, 17.9, "How this site was sampled", col = P$pine2, cex = 0.85, font = 2, adj = 0)
   if (!is.null(et) && nrow(et)) {
-    fb <- attr(et, "fixed_bout", exact = TRUE); nb <- attr(et, "n_bouts", exact = TRUE)
     fl <- attr(et, "floor", exact = TRUE)
-    head_txt <- sprintf("Plots surveyed a year, 1 m²%s: ",
-      if (!is.null(fb) && !is.na(fb) && !is.null(nb) && !is.na(nb) && nb >= 2L) sprintf(", bout %s only", fb) else "")
+    cl <- annual_rule_clause(et)
+    head_txt <- sprintf("Plots surveyed a year, 1 m²%s: ", if (is.null(cl)) "" else paste0(", ", cl))
     cells <- paste0(et$year, " ", et$n_plots, ifelse(et$in_trend, "", "*"), collapse = " · ")
     tail_txt <- if (any(!et$in_trend)) sprintf(".  * Below this site's floor of %s plots; left out of trends.",
                                                format(fl, trim = TRUE, drop0trailing = TRUE)) else "."

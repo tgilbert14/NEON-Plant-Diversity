@@ -2,6 +2,53 @@
 
 This is the release boundary for Plant Diversity. A local success, a green deployment log, and a healthy public app are three different receipts; release requires all three.
 
+## 2026-12-16 00:53 UTC - [Claude] the late-summer survey at monsoon-desert sites (branch `feat/season-by-month`)
+
+- Rule (plant specialist's ruling, accepted by the lead, 2026-12-15): at monsoon-desert sites (the climate layer's own
+  setting; JORN and SRER today) every yearly series uses the late-summer survey. A visit belongs to a season by its
+  survey month in the bundle's effort table (January to June spring, July to December late summer); a plot-year with
+  two late-summer visits keeps the season's usual bout (2 at both sites), never both; a plot-year without one is left
+  out; a bundle without the effort table keeps the fixed bout and says so. Everywhere else nothing changes (OAES keeps
+  bout 2). `annual_survey_rule()` in `R/plant_helpers.R` is the one selection step and `annual_metrics_for()` the one
+  call: the feed, the climate card, the trends, the effort table, the PDF (now handed the app's table), the exports and
+  the notes read it. `snapshot_by_plot_year()` stops if a rule ever lists two visits for one plot-year.
+- Feed: `Rscript --vanilla scripts/build_annual_signals.R` (now loads `data/climate.rds` for the settings and stops
+  without it) on the committed bundles. `data/annual_signals.rds` md5 `5b34f20e…` to `aab2af97…`; nothing else under
+  `data/` changed. 876 rows before and after; 38 rows change, all at JORN (20) and SRER (18); 44 sites unchanged.
+  JORN 2016 to 2024 values move, 2024 turns thin (10 plots); SRER 2024 goes 16 to 18 plots, 4.3646 to 5.1944 species
+  per quadrat, effort 92 to 104, no longer thin; their notes name the late-summer survey. `survey_month` JORN 4 to 9,
+  SRER stays 8. The `thin_rule` and `signals` attributes name the late-summer survey.
+- Cards (2000 permutations, the app's own): JORN monsoon rain n 8, r +0.37, p 0.355 (printed 0.35), winter rain n 8,
+  r −0.32, p 0.470; JORN introduced cover states no driver. SRER n 9, r +0.78, p 0.013, 0.023 across both drivers,
+  suggestive. Merging SRER's two twice-visited plots would give 5.6204, r 0.770, p 0.016 (measured). SRER's trend
+  panel goes from 24 to 18 plots now that 2024 is in the trend.
+- Tests: `scripts/test_science_contracts.R` (a twice-visited plot-year, the August bout-1 and April visits, the
+  two-visit guard, the fallback, the layer's monsoon-desert sites, SRER, JORN, the committed feed) and
+  `scripts/test_ui_contracts.R` (the JORN and SRER cards, JORN's introduced-cover card, the server's one call and the
+  PDF's table). Each new check was run on its own against master `fd8d747` and fails there.
+- Browser (Playwright Chromium, local app, `PDE_LIVE=0`): JORN, SRER and OAES at 390 and 1440 px read the new captions,
+  cards and "How this site was sampled"; OAES still reads "bout 2 only"; no horizontal overflow; no console error. The
+  JORN PDF reads "Plots surveyed a year, 1 m², late-summer survey only: 2014 1* · 2015 19 · … · 2024 10*".
+
+## 2026-12-16 00:29 UTC - [Claude] shared climate layer 2026-12-15 (no-break signs), the scan caveat's p on one line (branch `feat/season-by-month`)
+
+- Scope: from master `fd8d747`. `R/climate.R` (md5 `846fe21e1f6d1747f0d8a24e6c3075b3`, 81990 bytes) and
+  `scripts/test_climate.R` (md5 `7d518b0a49ecb30d2ce8183a36164d7d`) copied byte for byte from the 2026-12-15 layer
+  release. `climate_nbsp()` now also binds <, >, ≤, ≥ and their HTML names beside r and p. The layer's version line
+  stays 2026-12-4 and no number changes. `node ci/manifest.mjs fix` rewrote `manifest.json` and
+  `www/runtime-receipt.txt`. `Rscript --vanilla scripts/test_climate.R`: all 91 checks pass, 6 skipped in an app copy.
+- Phone line breaks, measured in Playwright Chromium against a local app (`PDE_LIVE=0`) at SRER, JORN and DSNY at 320,
+  375 and 390 px, opening both climate cards, both detail dialogs and the environment tab's notes: on master 3 of 60
+  statistics split across two lines, all of them the association scan's "the circular-shift p (0.38)" at 375 px
+  (`output$envCaveat`); with the new layer alone, the same 3; after the fix, 0. A sweep from 320 to 440 px in 2 px
+  steps found the same caveat split at every width from 358 to 376 px on master and nothing on this branch. No card,
+  dialog or "16 °C" value split on master either.
+- Fix: `climate_nbsp()` binds a sign beside r and p, not a bracket, so the caveat's format string carries the no-break
+  space itself (`p&nbsp;(%.2f)`). Page only: the caveat is not copied, exported or set in the PDF. The new check in
+  `scripts/test_ui_contracts.R` fails on master `fd8d747` (server.R from master in a scratch copy:
+  "the scan caveat must print \"p&nbsp;(%.2f)\"") and passes here.
+- `BOOT_PORT=8612 bash ci/local.sh`: all local checks passed (phone session, 163 manifest files).
+
 ## 2026-12-09 19:45 UTC - [Claude] keyboard focus returns to a dialog's opener; the compare picker keeps its name (branch `a11y/dialog-focus`)
 
 - Dialog focus: `www/dialog-focus.js` is the suite's shared block, version 4, copied byte for byte (md5

@@ -160,6 +160,7 @@ server <- function(input, output, session) {
     rv$cover  <- ss$cover
     rv$events <- ss$events
     rv$ground <- b$ground
+    rv$effort <- b$effort   # per-visit survey months: annual_survey_rule()
     rv$lb     <- if (has_rows(ss$grain)) plot_summary(rv$snap, rv$cover) else NULL
     rv$pal    <- make_species_pal(b$occ)
     rv$label  <- label
@@ -246,7 +247,7 @@ server <- function(input, output, session) {
   # splash, and kicks the picker map to re-measure so it never paints half-width.
   observeEvent(input$changeSite, {
     rv$occ <- NULL; rv$snap <- NULL; rv$cover <- NULL; rv$events <- NULL
-    rv$ground <- NULL; rv$lb <- NULL
+    rv$ground <- NULL; rv$effort <- NULL; rv$lb <- NULL
     rv$pal <- NULL; rv$label <- NULL; rv$site <- NULL; rv$plot <- NULL
     rv$site_years <- NULL; rv$notices <- NULL
     shinyjs::hide("mainTabsWrap"); shinyjs::hide("plotPickerWrap"); shinyjs::show("splash")
@@ -1045,12 +1046,21 @@ server <- function(input, output, session) {
     contentType = "text/csv")
 
   # ---- sampling effort: one effort table, one notes table ------------------
-  # annual_pm() is the site's plot-year table in its fixed bout (one bout for the
-  # whole record at a two-bout site), computed once per site and shared by the
-  # introduced-cover trend, the context tab and "How this site was sampled".
-  # Years below the effort floor, max(5, half the site's median plots per year),
-  # are drawn hollow and left out of every trend, correlation and ranking.
-  annual_pm <- reactive({ req(rv$occ); annual_plant_metrics(rv$occ, ground = rv$ground) })
+  # annual_pm() is the site's plot-year table, one visit per plot-year: its fixed
+  # bout (one bout for the whole record at a two-bout site), or at monsoon-desert
+  # sites the late-summer survey (annual_survey_rule(), the 2026-12-15 ruling).
+  # Computed once per site and shared by the introduced-cover trend, the context
+  # tab, "How this site was sampled", the PDF and the exports. Years below the
+  # effort floor, max(5, half the site's median plots per year), are drawn hollow
+  # and left out of every trend, correlation and ranking.
+  annual_setting <- reactive({
+    s <- rv$site
+    if (is.null(s) || is.null(ANNUAL_SETTINGS)) NA_character_ else unname(ANNUAL_SETTINGS[s])
+  })
+  annual_pm <- reactive({
+    req(rv$occ)
+    annual_metrics_for(list(occ = rv$occ, ground = rv$ground, effort = rv$effort), annual_setting())
+  })
   site_effort <- reactive({ req(rv$occ); site_effort_table(rv$occ, rv$ground, pm = annual_pm()) })
   # sampling_effort.csv: the effort table, with the bout and floor it was read against
   sampling_effort_csv <- function() {
@@ -1113,11 +1123,14 @@ server <- function(input, output, session) {
         text = hover_thin, hovertemplate = "%{text}<extra></extra>")
     p
   }
-  # "bout 2 only" at a two-bout site, nothing elsewhere.
+  # "bout 2 only" at a two-bout site, nothing elsewhere; at a monsoon-desert
+  # site the late-summer sentence follows the caption instead (rule_sentence()).
   bout_clause <- function(x) {
-    fb <- attr(x, "fixed_bout", exact = TRUE); nb <- attr(x, "n_bouts", exact = TRUE)
-    if (is.null(fb) || is.na(fb) || is.null(nb) || is.na(nb) || nb < 2L) "" else sprintf(", bout %s only", fb)
+    if (annual_is_late_summer(x)) return("")
+    cl <- annual_rule_clause(x)
+    if (is.null(cl)) "" else paste0(", ", cl)
   }
+  rule_sentence <- function(x) { s <- annual_rule_note(x); if (nzchar(s)) paste0(" ", s) else "" }
 
   # ---- NATIVE vs INVASIVE -------------------------------------------------
   native_series <- reactive({ req(rv$occ); native_trend(rv$occ, ground = rv$ground, pm = annual_pm()) })
@@ -1147,9 +1160,10 @@ server <- function(input, output, session) {
       return(effort_caption(sprintf("%s The points would be a mean per plot of the introduced share of 1 m² cover.",
                                     attr(nt, "unavailable", exact = TRUE))))
     n_panel <- length(attr(nt, "panel_plotIDs", exact = TRUE))
-    effort_caption(sprintf("Each point is the mean introduced share of 1 m² cover over the same %d plots%s%s.",
+    effort_caption(paste0(sprintf("Each point is the mean introduced share of 1 m² cover over the same %d plots%s%s.",
       n_panel, bout_clause(nt),
-      if (any(!(nt$in_panel %in% TRUE))) "; hollow points are years with too few plots surveyed" else ""))
+      if (any(!(nt$in_panel %in% TRUE))) "; hollow points are years with too few plots surveyed" else ""),
+      rule_sentence(nt)))
   })
   output$invInsight <- renderUI({
     req(rv$occ); nt <- native_series()
@@ -1178,14 +1192,16 @@ server <- function(input, output, session) {
     fb <- attr(et, "fixed_bout", exact = TRUE); nb <- attr(et, "n_bouts", exact = TRUE)
     fl <- attr(et, "floor", exact = TRUE); md <- attr(et, "median_plots", exact = TRUE)
     num <- function(x) if (is.null(x) || !is.finite(x)) "n/a" else format(x, trim = TRUE, drop0trailing = TRUE)
-    two_bouts <- !is.null(fb) && !is.na(fb) && !is.null(nb) && !is.na(nb) && nb >= 2L
+    late <- annual_is_late_summer(et)
+    two_bouts <- !late && !is.null(fb) && !is.na(fb) && !is.null(nb) && !is.na(nb) && nb >= 2L
     tbl <- if (!is.null(et) && nrow(et)) tags$table(class = "effort-tbl",
       tags$thead(tags$tr(tags$th("Year"),
-        tags$th(if (two_bouts) sprintf("Plots, bout %s", fb) else "Plots"),
+        tags$th(if (late) "Plots, late-summer survey" else if (two_bouts) sprintf("Plots, bout %s", fb) else "Plots"),
         tags$th("1 m² quadrats"), tags$th("Plots at all grains"), tags$th("In trends"))),
       tags$tbody(lapply(seq_len(nrow(et)), function(i) {
         out <- !isTRUE(et$in_trend[i])
-        why <- if (!out) "yes" else if (et$n_plots[i] == 0L && two_bouts) sprintf("no: no bout %s", fb)
+        why <- if (!out) "yes" else if (et$n_plots[i] == 0L && late) "no: no late-summer survey"
+               else if (et$n_plots[i] == 0L && two_bouts) sprintf("no: no bout %s", fb)
                else sprintf("no: %d %s", et$n_plots[i], if (et$n_plots[i] == 1L) "plot" else "plots")
         tags$tr(class = if (out) "effort-out" else NULL, title = if (out) et$note[i] else NULL,
           tags$td(et$year[i]), tags$td(et$n_plots[i]), tags$td(et$n_quadrats[i]),
@@ -1203,7 +1219,8 @@ server <- function(input, output, session) {
     showModal(modalDialog(
       title = tagList(bs_icon("calendar3"), sprintf(" How %s was sampled", rv$site)),
       size = "m", easyClose = TRUE, footer = modalButton("Close"),
-      if (two_bouts) p(class = "effort-intro", annual_bout_line(fb, nb)),
+      if (nzchar(annual_rule_note(et))) p(class = "effort-intro", annual_rule_note(et))
+      else if (two_bouts) p(class = "effort-intro", annual_bout_line(fb, nb)),
       p(class = "effort-intro", sprintf(
         "Every annual chart is a mean per plot. A year with fewer than %s plots (half this site's median of %s a year, and at least 5) is drawn hollow and left out of the trends.",
         num(fl), num(md))),
@@ -1523,8 +1540,10 @@ server <- function(input, output, session) {
     correction <- if (identical(selected, "best"))
       "the full series × lag search" else "this selected series's lag search"
     sig <- !is.na(pm$p) && pm$p < 0.05
+    # climate_nbsp() binds a sign beside r and p, not a bracket, so the p and its
+    # value carry their own no-break space (a phone split them at 375 px)
     div(class = "pop-caveat", style = "margin: 0 0 14px;", bs_icon("exclamation-triangle"),
-      HTML(sprintf(" The r above is the <b>%s</b>; the circular-shift p (%.2f) accounts for %s. %s With only %d registered survey years and shared time trends, this remains descriptive and is never promoted as an edge in the NEON Cross-Product Response Atlas.",
+      HTML(sprintf(" The r above is the <b>%s</b>; the circular-shift p&nbsp;(%.2f) accounts for %s. %s With only %d registered survey years and shared time trends, this remains descriptive and is never promoted as an edge in the NEON Cross-Product Response Atlas.",
         scope, pm$p, correction,
         if (sig) "It clears the search-corrected chance bar in this short record, but no fit or causal claim is drawn." else "It does <b>not</b> clear the search-corrected chance bar.",
         pk$n)))
@@ -1625,9 +1644,10 @@ server <- function(input, output, session) {
     if (!is.null(attr(ms, "unavailable", exact = TRUE)))
       return(effort_caption(attr(ms, "unavailable", exact = TRUE)))
     thin <- attr(ms, "thin_years", exact = TRUE)
-    effort_caption(sprintf("The plant line is a mean per plot over the same %d plots%s%s.",
+    effort_caption(paste0(sprintf("The plant line is a mean per plot over the same %d plots%s%s.",
       length(attr(ms, "panel_plotIDs", exact = TRUE)), bout_clause(ms),
-      if (!is.null(thin) && nrow(thin)) "; hollow points are years with too few plots surveyed, left out of the scan" else ""))
+      if (!is.null(thin) && nrow(thin)) "; hollow points are years with too few plots surveyed, left out of the scan" else ""),
+      rule_sentence(ms)))
   })
 
   # ---- DIVERSITY LAB (the flagship pin-card scatter) ---------------------
@@ -1859,7 +1879,8 @@ server <- function(input, output, session) {
     content = function(file) { occ <- rv$occ; req(occ)
       e <- load_expected(rv$site)
       build_diversity_report(file, occ, rv$ground, label = rv$label %||% (rv$site %||% "Site"), expected = e,
-                             release = rv$neon_release, doi = PLANT_RELEASE_DOI, site = rv$site) },
+                             release = rv$neon_release, doi = PLANT_RELEASE_DOI, site = rv$site,
+                             pm = annual_pm()) },
     contentType = "application/pdf")
 
   output$allDataZip <- downloadHandler(
@@ -1928,7 +1949,7 @@ server <- function(input, output, session) {
         dpid = "DP1.10058.001", exportedAt = exported_at,
         bundleFile = file.path("data", "sites", basename(bundle_file)),
         bundleMd5 = if (file.exists(bundle_file)) unname(tools::md5sum(bundle_file)) else NA_character_,
-        snapshotContract = "plant-snapshot-v2: grain figures from the latest full-grain site event (year, bout); cover figures from the latest complete 1 m² site bout; annual tables use one fixed bout per site and leave out years below the effort floor",
+        snapshotContract = "plant-snapshot-v2: grain figures from the latest full-grain site event (year, bout); cover figures from the latest complete 1 m² site bout; annual tables use one fixed bout per site (the late-summer survey at monsoon-desert sites) and leave out years below the effort floor",
         estimatorContract = "plant-diversity-v3",
         sourceLicense = "NEON DP1.10058.001 CC BY 4.0",
         stringsAsFactors = FALSE)
@@ -1982,12 +2003,12 @@ server <- function(input, output, session) {
         if (file.exists(raw_source_inventory))
           " plant_raw_source_SHA256SUMS.txt - durable per-file raw-source checksum inventory bound by sourceDigest."
         else NULL,
-        " sampling_effort.csv   - plots and 1 m^2 quadrats surveyed each year in the site's fixed bout, plots at all grains, and whether the year is in the annual trends.",
+        " sampling_effort.csv   - plots and 1 m^2 quadrats surveyed each year in the site's fixed bout (the late-summer survey at monsoon-desert sites), plots at all grains, and whether the year is in the annual trends.",
         " sampling_notes.csv    - this site's dated sampling notes (design changes, gaps, plot reductions) with their NEON source.",
         " data_dictionary.csv   - column definitions, types, units, NA semantics, and estimands for every shipped frame.",
         "", "NOTES",
         " * Current-state richness uses the site's latest full-grain (1/10/100 m^2) survey event; cover uses its latest complete 1 m^2 bout. Both are named above; occurrences_all.csv retains all records.",
-        " * Annual estimates use one fixed bout per site (the bout with the most plot-years), leave out years with fewer plots than max(5, half the site's median), and report their plots and quadrats.",
+        " * Annual estimates use one fixed bout per site (the bout with the most plot-years), or at monsoon-desert sites the late-summer survey (July to December, one visit per plot-year), leave out years with fewer plots than max(5, half the site's median), and report their plots and quadrats.",
         " * percentCover is plant ocular cover at 1 m^2 (NA at presence-only 10/100 m^2 scales); groundCoverPct is abiotic ground cover;",
         "   layers overlap, so site-summed cover is a relative index, not a share of ground.",
         " * nativity is NEON's nativeStatusCode collapsed to native/introduced/unknown; contradictory statuses route to review.",
