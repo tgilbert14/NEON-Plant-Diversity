@@ -2,6 +2,25 @@
 
 This is the release boundary for Plant Diversity. A local success, a green deployment log, and a healthy public app are three different receipts; release requires all three.
 
+## 2026-12-16 00:29 UTC - [Claude] shared climate layer 2026-12-15 (no-break signs), the scan caveat's p on one line (branch `feat/season-by-month`)
+
+- Scope: from master `fd8d747`. `R/climate.R` (md5 `846fe21e1f6d1747f0d8a24e6c3075b3`, 81990 bytes) and
+  `scripts/test_climate.R` (md5 `7d518b0a49ecb30d2ce8183a36164d7d`) copied byte for byte from the 2026-12-15 layer
+  release. `climate_nbsp()` now also binds <, >, ≤, ≥ and their HTML names beside r and p. The layer's version line
+  stays 2026-12-4 and no number changes. `node ci/manifest.mjs fix` rewrote `manifest.json` and
+  `www/runtime-receipt.txt`. `Rscript --vanilla scripts/test_climate.R`: all 91 checks pass, 6 skipped in an app copy.
+- Phone line breaks, measured in Playwright Chromium against a local app (`PDE_LIVE=0`) at SRER, JORN and DSNY at 320,
+  375 and 390 px, opening both climate cards, both detail dialogs and the environment tab's notes: on master 3 of 60
+  statistics split across two lines, all of them the association scan's "the circular-shift p (0.38)" at 375 px
+  (`output$envCaveat`); with the new layer alone, the same 3; after the fix, 0. A sweep from 320 to 440 px in 2 px
+  steps found the same caveat split at every width from 358 to 376 px on master and nothing on this branch. No card,
+  dialog or "16 °C" value split on master either.
+- Fix: `climate_nbsp()` binds a sign beside r and p, not a bracket, so the caveat's format string carries the no-break
+  space itself (`p&nbsp;(%.2f)`). Page only: the caveat is not copied, exported or set in the PDF. The new check in
+  `scripts/test_ui_contracts.R` fails on master `fd8d747` (server.R from master in a scratch copy:
+  "the scan caveat must print \"p&nbsp;(%.2f)\"") and passes here.
+- `BOOT_PORT=8612 bash ci/local.sh`: all local checks passed (phone session, 163 manifest files).
+
 ## 2026-12-09 19:45 UTC - [Claude] keyboard focus returns to a dialog's opener; the compare picker keeps its name (branch `a11y/dialog-focus`)
 
 - Dialog focus: `www/dialog-focus.js` is the suite's shared block, version 4, copied byte for byte (md5

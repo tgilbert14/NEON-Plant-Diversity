@@ -3523,7 +3523,7 @@
       "checksum": "6ffa16c0312be5994c81ed43d6f5c465"
     },
     "R/climate.R": {
-      "checksum": "e30e92d58be7e82d2385a4f0835c29c4"
+      "checksum": "846fe21e1f6d1747f0d8a24e6c3075b3"
     },
     "R/env_helpers.R": {
       "checksum": "4a6a43fa0672a9a1059dfc5a432b10e1"
@@ -3556,7 +3556,7 @@
       "checksum": "ef397c9835eefa314cb70e0eb122b214"
     },
     "server.R": {
-      "checksum": "dcd9ec353b3a502723df0fa22b0ac9dd"
+      "checksum": "8aca0d17f0a0c4d516d98d22cc3094ac"
     },
     "ui.R": {
       "checksum": "58c98bf623a88b494963656bc5127040"
@@ -3580,7 +3580,7 @@
       "checksum": "95c2ddd01c3373e14220854068df7520"
     },
     "www/runtime-receipt.txt": {
-      "checksum": "9f83b713998068c5291bac41036b6a7c"
+      "checksum": "54b9d8501bb87f92f46180e9659c166f"
     },
     "www/styles.css": {
       "checksum": "099c23dfde6b2b6aff8a0219669acda5"

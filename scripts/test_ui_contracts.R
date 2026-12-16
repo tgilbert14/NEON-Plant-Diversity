@@ -348,6 +348,21 @@ check(!is.null(blocks) && sum(blocks$class == "clim-context") == 1L && sum(block
         all(blocks$wrapped[!blocks$hold]) && !any(blocks$wrapped[blocks$hold]) &&
         sum(startsWith(blocks$class, "ec-clim-line")) == 6L,
       "server.R: each ec-clim-line div but the held card's reason, and the \"in context\" paragraph, carry their text through climate_nbsp()")
+# The scan caveat's "the circular-shift p (0.38)": climate_nbsp() binds a sign
+# beside r and p (2026-12-15 adds <, >, <= and >=), not a bracket, so at 375 px a
+# phone put "p" and "(0.38)" on two lines (SRER, JORN and DSNY on master fd8d747).
+# The format string carries a no-break space; no page format may print an r or p
+# then a plain space and a bracketed value. This check fails on master fd8d747.
+fmts <- character()
+walk_fmt <- function(e) {
+  if (!is.call(e)) return(invisible())
+  if (identical(e[[1]], as.name("sprintf")) && length(e) >= 2L && is.character(e[[2]])) fmts <<- c(fmts, e[[2]])
+  for (i in seq_along(e)[-1L]) if (!identical(e[[i]], quote(expr = ))) walk_fmt(e[[i]])
+}
+for (ex in parse("server.R", keep.source = FALSE)) walk_fmt(ex)
+check(!any(grepl("(^|[^[:alnum:]_.])[rp] \\(%", fmts)) &&
+        any(grepl("the circular-shift p&nbsp;(%.2f)", fmts, fixed = TRUE)),
+      "server.R: the scan caveat must print \"p&nbsp;(%%.2f)\", so its p stays on one line with the value")
 
 # ---- keyboard focus returns to the control that opened a dialog (2026-12-09) ----
 # Shiny opens every dialog from the server, so Bootstrap never learns which

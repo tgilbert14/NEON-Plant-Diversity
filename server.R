@@ -1523,8 +1523,10 @@ server <- function(input, output, session) {
     correction <- if (identical(selected, "best"))
       "the full series × lag search" else "this selected series's lag search"
     sig <- !is.na(pm$p) && pm$p < 0.05
+    # climate_nbsp() binds a sign beside r and p, not a bracket, so the p and its
+    # value carry their own no-break space (a phone split them at 375 px)
     div(class = "pop-caveat", style = "margin: 0 0 14px;", bs_icon("exclamation-triangle"),
-      HTML(sprintf(" The r above is the <b>%s</b>; the circular-shift p (%.2f) accounts for %s. %s With only %d registered survey years and shared time trends, this remains descriptive and is never promoted as an edge in the NEON Cross-Product Response Atlas.",
+      HTML(sprintf(" The r above is the <b>%s</b>; the circular-shift p&nbsp;(%.2f) accounts for %s. %s With only %d registered survey years and shared time trends, this remains descriptive and is never promoted as an edge in the NEON Cross-Product Response Atlas.",
         scope, pm$p, correction,
         if (sig) "It clears the search-corrected chance bar in this short record, but no fit or causal claim is drawn." else "It does <b>not</b> clear the search-corrected chance bar.",
         pk$n)))
