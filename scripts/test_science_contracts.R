@@ -783,7 +783,10 @@ assert(o$richness == h$species && o$n_plots == h$n_plots &&
 
 # ---- 2026-12 sampling-effort contract: real sites -----------------------------
 # Every estimator the effort audit changed, on a bundled site where the old and
-# new values differ (the comment gives the value the app showed before).
+# new values differ (the comment gives the value the app showed before).  These
+# checks run the fixed-bout rule, which every site but the monsoon-desert ones
+# uses, on SRER's two-bout record; SRER's own series take the late-summer survey
+# from 2026-12-15 (annual_survey_rule(), checked below).
 srer_pm <- annual_plant_metrics(srer$occ, ground = srer$ground)
 srer_eff <- annual_plot_effort(srer_pm)
 # D2: SRER is surveyed twice in some years; bout 2 has the most 1 m^2 plot-years,
@@ -842,9 +845,6 @@ assert(near(s23$value, round(mean(srer_pm$richness[srer_pm$year == 2023]), 6), t
        identical(s23$note, "33 plots; bout 2 only (NEON surveys this site twice in some years)."),
        "an Atlas value is not the mean over every plot surveyed in the fixed bout")
 committed_sig <- readRDS("data/annual_signals.rds")
-assert(isTRUE(all.equal(committed_sig[committed_sig$site == "SRER", ], srer_sig,
-                        check.attributes = FALSE, tolerance = 1e-9)),
-       "data/annual_signals.rds is not what plant_annual_signals() builds for SRER")
 # The feed meets the suite contract "neon-annual-signals-v1" (ci/test.sh also
 # rebuilds it and requires an identical() object).
 sig_types <- c(site = "character", year = "integer", signal = "character", value = "numeric",
@@ -890,6 +890,110 @@ sm_bundle <- list(occ = srer$occ, effort = data.frame(
 assert(identical(plant_survey_month(sm_bundle), 9L) &&
        identical(plant_survey_month(list(occ = srer$occ)), NA_integer_),
        "plant_survey_month() is not the usual end month of the fixed bout's sampled visits")
+
+# ---- 2026-12-15: the late-summer survey at monsoon-desert sites ---------------
+# annual_survey_rule() is the one selection step every yearly surface reads.  A
+# twice-visited plot-year keeps one visit (the season's usual bout), never both
+# merged; a bout-1 visit made in August is late summer, because bout number is
+# not season; a plot-year with no late-summer visit is left out.  Every check in
+# this block fails on master fd8d747.
+ls_occ <- do.call(rbind, c(
+  lapply(sprintf("JORN_%03d", 1:6), function(p) rbind(
+    occ_row(p, "31_1", 2020, 2, "A", "Alpha species"),
+    occ_row(p, "31_1", 2021, 2, "A", "Alpha species"))),
+  list(
+    # JORN_001 2021: a second late-summer visit, bout 1 in August, richer
+    occ_row("JORN_001", "31_1", 2021, 1, "B", "Beta species"),
+    occ_row("JORN_001", "31_1", 2021, 1, "C", "Gamma species"),
+    occ_row("JORN_001", "31_1", 2021, 1, "D", "Delta species"),
+    occ_row("JORN_001", "40_1", 2021, 1, "B", "Beta species"),
+    # JORN_007 2020: bout 1 only, made in August: late summer by its month
+    occ_row("JORN_007", "31_1", 2020, 1, "E", "Epsilon species"),
+    # JORN_008 2021: bout 1 only, made in April: spring, left out
+    occ_row("JORN_008", "31_1", 2021, 1, "F", "Phi species"))))
+ls_eff <- unique(data.frame(year = as.integer(ls_occ$year), bout = as.character(ls_occ$bout),
+                            plotID = ls_occ$plotID, scale = 1L, stringsAsFactors = FALSE))
+ls_eff$end_month <- ifelse(ls_eff$bout == "2", sprintf("%d-09", ls_eff$year),
+                           ifelse(ls_eff$plotID == "JORN_008", "2021-04", sprintf("%d-08", ls_eff$year)))
+ls_eff$n_subplots <- 6L; ls_eff$n_subplots_impractical <- 0L; ls_eff$sampling_impractical <- ""
+ls_rule <- annual_survey_rule(ls_occ, ls_eff, "monsoon_desert")
+ls_pm <- annual_plant_metrics(ls_occ, rule = ls_rule)
+p1 <- ls_pm[ls_pm$plotID == "JORN_001" & ls_pm$year == 2021, ]
+# merged, JORN_001 2021 would read 2.5 species over 2 quadrats; its bout 1 visit alone, 2
+assert(identical(ls_rule$kind, "late_summer") && identical(ls_rule$bout, "2") && nrow(p1) == 1L &&
+       near(p1$richness, 1) && identical(p1$n_sampling_units, 1L) && identical(p1$selected_bout, "2"),
+       "a twice-visited plot-year merged its two late-summer visits or kept the wrong one")
+assert(identical(sort(unique(ls_pm$plotID[ls_pm$year == 2020])), sprintf("JORN_%03d", 1:7)) &&
+       !("JORN_008" %in% ls_pm$plotID) && identical(attr(ls_pm, "bout_dropped")$plotID, "JORN_008") &&
+       identical(plant_survey_month(list(occ = ls_occ, effort = ls_eff), rule = ls_rule), 9L),
+       "the season comes from the survey month: an August bout-1 visit is late summer, an April visit is left out")
+dup_visits <- rbind(ls_rule$visits, transform(ls_rule$visits[ls_rule$visits$plotID == "JORN_001" &
+                                                               ls_rule$visits$year == 2021, ], bout = "1"))
+dup_err <- tryCatch({ snapshot_by_plot_year(ls_occ, visits = dup_visits); "" }, error = function(e) conditionMessage(e))
+assert(grepl("names two visits for one plot-year", dup_err, fixed = TRUE),
+       "snapshot_by_plot_year() accepted two visits for one plot-year")
+fb_rule <- annual_survey_rule(ls_occ, NULL, "monsoon_desert")
+fb_pm <- annual_plant_metrics(ls_occ, rule = fb_rule)
+other_rule <- annual_survey_rule(ls_occ, ls_eff, "grassland_savanna")
+assert(identical(fb_rule$kind, "fixed_bout") && isTRUE(fb_rule$fallback) && identical(fb_rule$bout, "2") &&
+       identical(annual_rule_note(fb_pm),
+                 "This bundle has no survey months, so this series uses bout 2 in every year, not the late-summer survey.") &&
+       all(grepl("bout 2 only (this bundle has no survey months)",
+                 plant_annual_signals("JORN", ls_occ, pm = fb_pm)$note, fixed = TRUE)) &&
+       identical(other_rule$kind, "fixed_bout") && !isTRUE(other_rule$fallback) &&
+       identical(annual_rule_note(annual_plant_metrics(ls_occ, rule = other_rule)), ""),
+       "without survey months a monsoon-desert series keeps the fixed bout and says so; elsewhere the fixed bout stays")
+
+# The real sites, with the climate layer's own settings (never a list of codes).
+source("R/climate.R")
+clim_settings <- annual_site_settings(climate_load("data/climate.rds", priors = NULL))
+assert(identical(sort(names(clim_settings)[clim_settings %in% ANNUAL_LATE_SUMMER_SETTINGS]), c("JORN", "SRER")) &&
+       !any(clim_settings[c("OAES", "GRSM", "CPER", "STER", "WOOD")] %in% ANNUAL_LATE_SUMMER_SETTINGS),
+       "the layer's monsoon-desert sites are no longer JORN and SRER alone: review which series take the late-summer survey")
+# SRER: 2024 gains SRER_013 and SRER_014 (bout 1, October) and is 18 plots, no
+# longer thin; SRER_005 (July) and SRER_043 (August), visited twice, keep bout 2.
+srer_late <- annual_metrics_for(srer, clim_settings[["SRER"]])
+srer_late_eff <- annual_plot_effort(srer_late)
+s24p <- srer_late[srer_late$year == 2024, ]
+assert(identical(annual_rule(srer_late)$kind, "late_summer") &&
+       identical(srer_late_eff$n_plots, c(33L, 33L, 33L, 33L, 24L, 33L, 33L, 33L, 18L)) && !any(srer_late_eff$thin) &&
+       near(mean(s24p$richness), 5.194444444444445, tol = 1e-9) &&
+       identical(sort(s24p$plotID[s24p$selected_bout == "1"]), c("SRER_013", "SRER_014")) &&
+       identical(s24p$selected_bout[s24p$plotID %in% c("SRER_005", "SRER_043")], c("2", "2")) &&
+       identical(site_effort_table(srer$occ, srer$ground, srer_late)$in_trend, rep(TRUE, 9L)),
+       "SRER under the late-summer rule: 2024 is 18 plots, one visit each, in the trend")
+assert(identical(annual_rule_note(srer_late), paste(
+         "At monsoon-desert sites this series uses the late-summer survey, after the main rain season.",
+         "The rule was set on 2026-12-15, after both seasons had been viewed.")) &&
+       identical(annual_rule_clause(srer_late), "late-summer survey only") && is.na(attr(srer_late, "fixed_bout")),
+       "the late-summer series does not say which survey it uses")
+# JORN: the August 2014 and 2015 visits are bout 1 and stay; 8 usable years,
+# 2014 (1 plot) and 2024 (10 plots) below the floor of 16.5; survey month 9.
+jorn <- readRDS("data/sites/JORN.rds")
+jorn_late <- annual_metrics_for(jorn, clim_settings[["JORN"]])
+jorn_late_eff <- annual_plot_effort(jorn_late)
+assert(identical(as.integer(jorn_late_eff$year), c(2014:2019, 2021:2024)) &&
+       identical(as.integer(jorn_late_eff$year[jorn_late_eff$thin]), c(2014L, 2024L)) &&
+       identical(jorn_late_eff$n_plots[jorn_late_eff$thin], c(1L, 10L)) && sum(!jorn_late_eff$thin) == 8L &&
+       near(attr(jorn_late_eff, "floor"), 16.5) &&
+       identical(unique(jorn_late$selected_bout[jorn_late$year %in% 2014:2015]), "1") &&
+       identical(plant_survey_month(jorn, rule = annual_rule(jorn_late)), 9L),
+       "JORN under the late-summer rule: 8 usable years, 2014 and 2024 thin, the August bout-1 visits kept, survey month 9")
+# The committed feed is the late-summer series at JORN and SRER and the fixed
+# bout everywhere else.
+srer_sig_late <- plant_annual_signals("SRER", srer$occ, srer$ground, pm = srer_late)
+jorn_sig_late <- plant_annual_signals("JORN", jorn$occ, jorn$ground, pm = jorn_late)
+s24l <- srer_sig_late[srer_sig_late$year == 2024 & srer_sig_late$signal == "plant_richness_m2", ]
+assert(isTRUE(all.equal(committed_sig[committed_sig$site == "SRER", ], srer_sig_late,
+                        check.attributes = FALSE, tolerance = 1e-9)) &&
+       isTRUE(all.equal(committed_sig[committed_sig$site == "JORN", ], jorn_sig_late,
+                        check.attributes = FALSE, tolerance = 1e-9)) &&
+       near(s24l$value, 5.194444, tol = 1e-12) && identical(s24l$effort, 104) && !s24l$thin &&
+       identical(s24l$note, "18 plots; late-summer survey only (July to December).") &&
+       all(grepl("; late-summer survey only (July to December).", c(srer_sig_late$note, jorn_sig_late$note), fixed = TRUE)) &&
+       !any(grepl("late-summer", committed_sig$note[!committed_sig$site %in% c("JORN", "SRER")], fixed = TRUE)) &&
+       identical(unname(attr(committed_sig, "survey_month")[c("JORN", "SRER", "OAES")]), c(9L, 8L, 7L)),
+       "data/annual_signals.rds is not the late-summer feed at JORN and SRER and the fixed bout elsewhere")
 
 # SJER introduced cover: one start-up year (2015, 3 plots) used to shrink the
 # panel to 1 plot (2023 87.9%, 2024 88.6%); now 2015, 2020 and 2021 sit below the

@@ -170,12 +170,34 @@ check(identical(harv$lines$tier, "none") && grepl("No weather driver is stated",
       "HARV card should state that no weather driver is named: '%s'", harv$lines$driver)
 all_text <- unlist(lapply(c("KONZ", "HARV", "SRER", "JORN", "MOAB", "WOOD"), function(s) unlist(clim_rich(s)$lines)))
 check(!any(grepl("\\b(drives|causes|explains)\\b", all_text)), "a driver card uses drives, causes or explains")
-# the monsoon desert is held until the feed names the survey month
-check(identical(clim_feed_bout(srer$notes), 2L) && is.na(clim_feed_bout("12 plots.")),
+# the monsoon desert is held until the feed names the survey month. From
+# 2026-12-15 the feed's notes there name the late-summer survey, not a bout; a
+# bundle without survey months keeps the fixed bout, says so, and is held.
+fallback_note <- "33 plots; bout 2 only (this bundle has no survey months)."
+check(is.na(clim_feed_bout(srer$notes)) && identical(clim_feed_bout(fallback_note), 2L) &&
+        is.na(clim_feed_bout("12 plots.")),
       "clim_feed_bout does not read the fixed bout from the feed notes")
-held <- clim_hold_reason(climate_setting(CLIM, "SRER")$setting, clim_feed_bout(srer$notes), NA)
+held <- clim_hold_reason(climate_setting(CLIM, "SRER")$setting, clim_feed_bout(fallback_note), NA)
 check(is.character(held) && grepl("survey bout 2", held, fixed = TRUE) && !grepl("r = ", held, fixed = TRUE),
-      "SRER plant card is not held while the survey month is unknown")
+      "a monsoon-desert plant card without a survey month is not held")
+# The cards under the late-summer rule (2026-12-15), with the app's own 2000
+# permutations: JORN's suggestive winter-rain result belonged to the spring
+# survey with an August 2015 year in it; at its late-summer survey monsoon rain
+# leads and no clear link shows. These checks fail on master fd8d747.
+card_links <- function(s, r = "plant_richness_m2")
+  climate_driver_test(CLIM, s, r, clim_feed(s, r), explore = CLIM_EXPLORE, survey_month = clim_month(s))
+link_txt <- function(t) with(t$links, sprintf("%s %s n %d r %.2f p %.3f p_adj %.3f %s", role, driver, n, r, p, p_adj, tier))
+jorn_t <- card_links("JORN"); srer_t <- card_links("SRER")
+check(identical(clim_month("JORN"), 9L) && identical(clim_month("SRER"), 8L) &&
+        identical(link_txt(jorn_t), c("lead precip_monsoon n 8 r 0.37 p 0.355 p_adj 0.621 no_clear_link",
+                                      "second precip_winter n 8 r -0.32 p 0.470 p_adj 0.708 no_clear_link")) &&
+        identical(link_txt(srer_t)[1], "lead precip_monsoon n 9 r 0.78 p 0.013 p_adj 0.023 suggestive"),
+      "the JORN or SRER species card is not the late-summer series: %s / %s",
+      paste(link_txt(jorn_t), collapse = "; "), paste(link_txt(srer_t), collapse = "; "))
+jorn_intro <- climate_card_lines(card_links("JORN", "plant_intro_pct"), "Introduced share", "plant species")
+check(identical(jorn_intro$tier, "none") &&
+        grepl("A link with winter rain is expected only in a spring survey", jorn_intro$driver, fixed = TRUE),
+      "JORN's introduced-cover card at a late-summer survey should state no driver, in the layer's words")
 check(is.null(clim_hold_reason("monsoon_desert", 2L, 8L)) && is.null(clim_hold_reason("grassland_savanna", 2L, NA)) &&
         is.null(clim_hold_reason("monsoon_desert", NA_integer_, NA)),
       "clim_hold_reason holds a card it should show")
@@ -236,6 +258,25 @@ check(!any(clim_kept_row(spring_test)) && identical(clim_listed_links(spring_tes
         identical(clim_listed_links(konz$test), konz$test$links),
       "a card with no kept row lists every driver it tried")
 srv <- readLines("server.R", warn = FALSE)
+# One selection step (2026-12-15): the server builds the yearly table once with
+# annual_metrics_for() and never calls annual_plant_metrics() itself, and the
+# PDF is handed that table, so no yearly surface picks visits on its own.
+calls_to <- function(fn, files) {
+  out <- list()
+  walk <- function(e) {
+    if (!is.call(e)) return(invisible())
+    if (identical(e[[1]], as.name(fn))) out[[length(out) + 1L]] <<- e
+    for (i in seq_along(e)[-1L]) if (!identical(e[[i]], quote(expr = ))) walk(e[[i]])
+  }
+  for (f in files) for (ex in parse(f, keep.source = FALSE)) walk(ex)
+  out
+}
+report_call <- calls_to("build_diversity_report", "server.R")
+check(length(calls_to("annual_metrics_for", "server.R")) == 1L &&
+        !length(calls_to("annual_plant_metrics", c("server.R", "R/report_pdf.R"))) &&
+        length(report_call) == 1L && identical(report_call[[1]]$pm, quote(annual_pm())) &&
+        any(vapply(calls_to("site_effort_table", "R/report_pdf.R"), function(e) identical(e$pm, quote(pm)), logical(1))),
+      "server.R must build the yearly table once (annual_metrics_for()) and hand it to the PDF")
 check(any(grepl("links <- clim_listed_links(t)", srv, fixed = TRUE)) && !any(grepl("links <- t$links", srv, fixed = TRUE)) &&
         !any(grepl("clim_for_survey|clim_survey_note", srv)),
       "server.R's details table must list clim_listed_links(t), not every link row")

@@ -2,6 +2,34 @@
 
 This is the release boundary for Plant Diversity. A local success, a green deployment log, and a healthy public app are three different receipts; release requires all three.
 
+## 2026-12-16 00:53 UTC - [Claude] the late-summer survey at monsoon-desert sites (branch `feat/season-by-month`)
+
+- Rule (plant specialist's ruling, accepted by the lead, 2026-12-15): at monsoon-desert sites (the climate layer's own
+  setting; JORN and SRER today) every yearly series uses the late-summer survey. A visit belongs to a season by its
+  survey month in the bundle's effort table (January to June spring, July to December late summer); a plot-year with
+  two late-summer visits keeps the season's usual bout (2 at both sites), never both; a plot-year without one is left
+  out; a bundle without the effort table keeps the fixed bout and says so. Everywhere else nothing changes (OAES keeps
+  bout 2). `annual_survey_rule()` in `R/plant_helpers.R` is the one selection step and `annual_metrics_for()` the one
+  call: the feed, the climate card, the trends, the effort table, the PDF (now handed the app's table), the exports and
+  the notes read it. `snapshot_by_plot_year()` stops if a rule ever lists two visits for one plot-year.
+- Feed: `Rscript --vanilla scripts/build_annual_signals.R` (now loads `data/climate.rds` for the settings and stops
+  without it) on the committed bundles. `data/annual_signals.rds` md5 `5b34f20e…` to `aab2af97…`; nothing else under
+  `data/` changed. 876 rows before and after; 38 rows change, all at JORN (20) and SRER (18); 44 sites unchanged.
+  JORN 2016 to 2024 values move, 2024 turns thin (10 plots); SRER 2024 goes 16 to 18 plots, 4.3646 to 5.1944 species
+  per quadrat, effort 92 to 104, no longer thin; their notes name the late-summer survey. `survey_month` JORN 4 to 9,
+  SRER stays 8. The `thin_rule` and `signals` attributes name the late-summer survey.
+- Cards (2000 permutations, the app's own): JORN monsoon rain n 8, r +0.37, p 0.355 (printed 0.35), winter rain n 8,
+  r −0.32, p 0.470; JORN introduced cover states no driver. SRER n 9, r +0.78, p 0.013, 0.023 across both drivers,
+  suggestive. Merging SRER's two twice-visited plots would give 5.6204, r 0.770, p 0.016 (measured). SRER's trend
+  panel goes from 24 to 18 plots now that 2024 is in the trend.
+- Tests: `scripts/test_science_contracts.R` (a twice-visited plot-year, the August bout-1 and April visits, the
+  two-visit guard, the fallback, the layer's monsoon-desert sites, SRER, JORN, the committed feed) and
+  `scripts/test_ui_contracts.R` (the JORN and SRER cards, JORN's introduced-cover card, the server's one call and the
+  PDF's table). Each new check was run on its own against master `fd8d747` and fails there.
+- Browser (Playwright Chromium, local app, `PDE_LIVE=0`): JORN, SRER and OAES at 390 and 1440 px read the new captions,
+  cards and "How this site was sampled"; OAES still reads "bout 2 only"; no horizontal overflow; no console error. The
+  JORN PDF reads "Plots surveyed a year, 1 m², late-summer survey only: 2014 1* · 2015 19 · … · 2024 10*".
+
 ## 2026-12-16 00:29 UTC - [Claude] shared climate layer 2026-12-15 (no-break signs), the scan caveat's p on one line (branch `feat/season-by-month`)
 
 - Scope: from master `fd8d747`. `R/climate.R` (md5 `846fe21e1f6d1747f0d8a24e6c3075b3`, 81990 bytes) and

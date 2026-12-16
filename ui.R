@@ -206,7 +206,7 @@ ui <- bslib::page_fillable(
         card(full_screen = TRUE,
           card_head("graph-up-arrow", "Introduced cover across registered survey years",
             info_pop("Invaded cover",
-              p("The share of relative vegetative cover contributed by ", tags$span(style="color:#c1502e;font-weight:700","introduced"), " species, a mean per plot over the same plots in every year. At a site NEON surveys twice in some years, every year uses the same bout. Years with too few plots surveyed are drawn hollow and left out of the trend."),
+              p("The share of relative vegetative cover contributed by ", tags$span(style="color:#c1502e;font-weight:700","introduced"), " species, a mean per plot over the same plots in every year. At a site NEON surveys twice in some years, every year uses the same bout, or at monsoon-desert sites the late-summer survey. Years with too few plots surveyed are drawn hollow and left out of the trend."),
               p("Status is NEON's ", tags$code("nativeStatusCode"), "; the % of species with ", tags$b("unknown"), " status is shown so you can judge how complete the picture is."))),
           uiOutput("invInsight"),
           spin(plotlyOutput("invTrend", height = "320px")),

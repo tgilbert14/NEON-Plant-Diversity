@@ -133,7 +133,7 @@ system asks for reduced motion.
 | Nativity | NEON's `nativeStatusCode`: N native, I introduced, anything else unknown. A taxon recorded as both native and introduced at a site counts as unknown and goes to review. | The unknown rate is published so the invasion numbers can be read with that gap in view. |
 | Hill numbers | Effective numbers of species on summed 1 m² cover: q0 = richness, q1 = exp(Shannon), q2 = inverse Simpson. Evenness = q1/q0; below 0.25 the app says a few species dominate the cover. | The weights are ocular cover with overlapping layers, so q1 and q2 are relative measures. |
 | Chao2 | Bias-corrected incidence estimator over the 1 m² quadrats of the 1 m² bout: S_obs + ((m - 1)/m) × Q1(Q1 - 1)/(2(Q2 + 1)), where Q1 and Q2 count species found in exactly one and two quadrats (Chao 1987; Chao & Chiu 2016). Flagged unstable when Q2 < 3. Printed with its support, for example "102 from 93 seen in 59 1 m² quadrats". | A lower bound for the 1 m² quadrats only: compare it with the 1 m² count shown beside it, not with the plot-wide species count. No upper bound is estimated, and it does not standardize sites to equal effort or coverage. |
-| Introduced cover over time | One fixed bout per site for the whole record, the bout with the most plot-years (SRER uses bout 2 every year). A year with fewer plots than max(5, half the site's median plots a year) is drawn hollow and left out; each remaining year's value is the mean plot-level share over the plots observed in every remaining year (the recurrent panel), with the panel size shown. Under 5 such plots there is no trend. | Descriptive registered endpoints, not a trend test. Dashed lines mark NEON's lasting design changes and light bands its gaps; no line crosses a gap, a hollow year or 2019. |
+| Introduced cover over time | One fixed bout per site for the whole record, the bout with the most plot-years; at monsoon-desert sites (JORN, SRER) the late-summer survey, one visit per plot-year, chosen by survey month (rule set on 2026-12-15). A year with fewer plots than max(5, half the site's median plots a year) is drawn hollow and left out; each remaining year's value is the mean plot-level share over the plots observed in every remaining year (the recurrent panel), with the panel size shown. Under 5 such plots there is no trend. | Descriptive registered endpoints, not a trend test. Dashed lines mark NEON's lasting design changes and light bands its gaps; no line crosses a gap, a hollow year or 2019. |
 | Watchlist | Introduced species ranked by mean 1 m² cover across supported plots (absence counts as zero), then by the number of plots where each was found, shown as found/surveyed (25/33). | A transparent reason to review a species first, not a management prescription. |
 | Cross-scale occurrence | For each introduced species, the plots where it was found in 1 m² quadrats against the plots where it appeared anywhere in the 400 m² plot. | A gap can reflect detectability, spatial patchiness or sampling support. It is not a spread estimate. |
 | Reference species detected | Share of the NRCS reference species list (aggregate codes dropped, synonyms collapsed to the accepted USDA symbol) found among the site's species-level records in the full-grain survey, with the plots behind it. Not reported where the plots' main land-cover class is cultivated crops. The national map is coloured by the mean share found in 10 of those plots (200 random sets of 10, or every set when there are fewer), because the full share grows with the plots surveyed; a site with under 10 plots is grey. | Completeness, never error: NEON samples about 400 m² per plot, while the reference lists a whole ecological site's potential vegetation from one reference point. When 10% or more of records are coarser than species, the share is labelled a floor. |
@@ -165,7 +165,7 @@ evaporative demand. Expected main driver: April to September rain. No clear link
   Nothing on the card is chosen by its correlation. Every setting that states no driver says what it
   waits for ("Waiting for ...").
 - The responses are the yearly feed: species per 1 m² quadrat and the introduced share of cover, on a
-  fixed bout and plot panel, with thin years left out.
+  fixed bout (the late-summer survey at monsoon-desert sites) and plot panel, with thin years left out.
 - 30 of 46 sites state no weather driver for species per quadrat (perennial understory does not turn
   over year to year) and the card says so.
 - In the monsoon desert (Santa Rita, Jornada) NEON surveys in spring and again after the summer rains,
@@ -216,7 +216,7 @@ The whole-site ZIP (*Download all data*) holds:
 - `ground_cover_all.csv` and `environment_context.csv`;
 - `expected_vs_observed.csv` and `reference_provenance.csv`, when a reference list is bundled;
 - `qc_flags.csv`: every data-quality flag row;
-- `sampling_effort.csv`: plots and 1 m² quadrats surveyed each year in the site's fixed bout, plots surveyed at
+- `sampling_effort.csv`: plots and 1 m² quadrats surveyed each year in the site's fixed bout (the late-summer survey at monsoon-desert sites), plots surveyed at
   every grain, and whether the year is in the trends;
 - `sampling_notes.csv`: the dated design changes, gaps and plot cuts for the site, each with its NEON source
   (also in every chart and table ZIP);
@@ -328,7 +328,7 @@ AGENTS.md                 rules for automated contributors
 
 Each app is built on a different NEON data product. Plant Diversity supplies composition and invasion context.
 For the Atlas it publishes `data/annual_signals.rds` (suite contract `neon-annual-signals-v1`): per site and
-year, mean species per 1 m² quadrat and the introduced share of 1 m² cover, in the site's fixed bout, with the
+year, mean species per 1 m² quadrat and the introduced share of 1 m² cover, in the site's fixed bout (the late-summer survey at monsoon-desert sites), with the
 1 m² quadrat-visits behind each value, a `thin` flag for years below the effort floor, and each site's usual
 survey month for that bout (`survey_month`, known at all 46 sites from the December 2026 refresh). The feed is context;
 Driver votes still wait on an explicit sampled-opportunity ledger, a measured join, an independent adapter and

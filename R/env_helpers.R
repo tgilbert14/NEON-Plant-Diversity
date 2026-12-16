@@ -130,6 +130,7 @@ plant_metric_series <- function(occ, metric = "richness", ground = NULL, pm = NU
   attr(out, "panel_plotIDs") <- attr(full, "panel_plotIDs", exact = TRUE)
   attr(out, "fixed_bout") <- attr(full, "fixed_bout", exact = TRUE)
   attr(out, "n_bouts") <- attr(full, "n_bouts", exact = TRUE)
+  attr(out, "annual_rule") <- attr(full, "annual_rule", exact = TRUE)
   out
 }
 
